@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja" data-theme="light">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <link rel="stylesheet" href="/src/styles.css" />
@@ -11,22 +11,22 @@
   <body>
     <header id="topbar">
       <span class="logo">NEXA Studio</span>
-      <button id="btn-home" type="button" title="スタート画面に戻る">ホーム</button>
+      <button id="btn-home" type="button" title="Back to the start screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg><span>Home</span></button>
       <span id="file-name" class="file-name">untitled.nexa</span>
       <div class="top-actions">
-        <div class="btn-group" role="group" aria-label="ファイル">
-          <button id="btn-new" type="button" title="新規ファイル">＋ 新規</button>
-          <button id="btn-open" type="button" title="ファイルを開く">開く</button>
-          <button id="btn-save" type="button" title="保存 (Ctrl+S)">保存</button>
+        <div class="btn-group" role="group" aria-label="File">
+          <button id="btn-new" type="button" title="New file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="M9 15h6"/></svg><span>New</span></button>
+          <button id="btn-open" type="button" title="Open file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Open</span></button>
+          <button id="btn-save" type="button" title="Save (Ctrl+S)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg><span>Save</span></button>
         </div>
         <div class="toolbar-sep"></div>
-        <div class="btn-group" role="group" aria-label="ビルド">
-          <button id="btn-check" type="button" title="チェック">チェック</button>
-          <button id="btn-run" type="button" class="primary" title="実行 (Ctrl+Enter)">▶ 実行</button>
+        <div class="btn-group" role="group" aria-label="Build">
+          <button id="btn-check" type="button" title="Check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4 12 14.01l-3-3"/></svg><span>Check</span></button>
+          <button id="btn-run" type="button" class="primary" title="Run (Ctrl+Enter)"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg><span>Run</span></button>
         </div>
         <div class="toolbar-sep"></div>
-        <button id="btn-theme" type="button" title="ライト/ダークテーマを切り替える">◐ ダーク</button>
-        <button id="btn-copilot" type="button" title="AIコパイロットを開く">✦ コパイロット</button>
+        <button id="btn-theme" type="button" title="Switch between light and dark themes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><span>Dark</span></button>
+        <button id="btn-copilot" type="button" title="Open the AI copilot"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg><span>Copilot</span></button>
       </div>
     </header>
 
@@ -34,20 +34,20 @@
       <div class="start-inner">
         <div class="start-hero">
           <div class="start-logo">NEXA Studio</div>
-          <div class="start-tagline">NEXA言語の統合開発環境</div>
+          <div class="start-tagline">The IDE for the NEXA language</div>
           <div class="start-actions">
-            <button id="btn-start-new" type="button" class="primary">＋ 新規プロジェクト</button>
-            <button id="btn-start-open" type="button">フォルダを開く</button>
+            <button id="btn-start-new" type="button" class="primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg><span>New Project</span></button>
+            <button id="btn-start-open" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Open Folder</span></button>
           </div>
-          <div class="start-cli" id="start-cli">CLI: 確認中…</div>
+          <div class="start-cli" id="start-cli">CLI: Checking…</div>
         </div>
         <div class="start-columns">
           <section class="start-section">
-            <h2>最近のプロジェクト</h2>
+            <h2>Recent Projects</h2>
             <div id="recent-list" class="start-list"></div>
           </section>
           <section class="start-section">
-            <h2>サンプル</h2>
+            <h2>Samples</h2>
             <div id="start-samples" class="start-list"></div>
           </section>
         </div>
@@ -58,40 +58,40 @@
       <aside id="sidebar">
         <section>
           <div class="side-head">
-            <span>ファイル</span>
-            <button id="btn-folder" type="button">フォルダを開く</button>
+            <span>Files</span>
+            <button id="btn-folder" type="button">Open Folder</button>
           </div>
-          <button id="btn-new-project" type="button" class="side-action">＋ 新規プロジェクト</button>
-          <div id="file-tree" class="side-list">フォルダを開くと、.nexa ファイルがツリーに出ます。</div>
+          <button id="btn-new-project" type="button" class="side-action"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg><span>New Project</span></button>
+          <div id="file-tree" class="side-list">Open a folder to see its .nexa files.</div>
         </section>
         <section>
-          <div class="side-head"><span>サンプル</span></div>
+          <div class="side-head"><span>Samples</span></div>
           <div id="samples-list" class="side-list"></div>
         </section>
       </aside>
 
-      <div id="split-v" class="splitter-v" title="ドラッグで幅を変える"></div>
+      <div id="split-v" class="splitter-v" title="Drag to resize"></div>
 
       <main id="main">
         <div id="editor"></div>
-        <div id="split-h" class="splitter-h" title="ドラッグで高さを変える"></div>
+        <div id="split-h" class="splitter-h" title="Drag to resize"></div>
         <div id="panel">
           <div class="panel-tabs">
-            <span id="tab-output" class="tab active">出力</span>
-            <span id="tab-problems" class="tab">問題 <span id="problems-badge" class="badge"></span></span>
+            <span id="tab-output" class="tab active">Output</span>
+            <span id="tab-problems" class="tab">Problems <span id="problems-badge" class="badge"></span></span>
           </div>
-          <pre id="output" class="panel-body active">実行すると、ここに出力が表示されます。Ctrl+Enter でも実行できます。</pre>
-          <div id="problems" class="panel-body">問題はありません。</div>
+          <pre id="output" class="panel-body active">No output yet. Press Ctrl+Enter to run.</pre>
+          <div id="problems" class="panel-body">No problems.</div>
         </div>
       </main>
 
-      <div id="split-copilot" class="splitter-v" title="ドラッグで幅を変える" hidden></div>
+      <div id="split-copilot" class="splitter-v" title="Drag to resize" hidden></div>
 
       <aside id="copilot" hidden>
         <div class="copilot-head">
-          <span class="copilot-title">✦ AIコパイロット</span>
-          <span id="copilot-status" class="copilot-status">未接続</span>
-          <button id="btn-copilot-close" type="button" title="閉じる">✕</button>
+          <span class="copilot-title"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg> AI Copilot</span>
+          <span id="copilot-status" class="copilot-status">Not connected</span>
+          <button id="btn-copilot-close" type="button" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="M6 6l12 12"/></svg></button>
         </div>
         <div class="copilot-settings">
           <label class="field">
@@ -99,44 +99,44 @@
             <input id="ollama-url" type="text" value="http://localhost:11434" />
           </label>
           <label class="field">
-            <span>モデル</span>
+            <span>Model</span>
             <input id="ollama-model" type="text" value="qwen2.5-coder:7b" />
           </label>
-          <button id="btn-ollama-check" type="button">接続確認</button>
+          <button id="btn-ollama-check" type="button">Check Connection</button>
           <label class="auto-approve">
             <input id="copilot-auto-approve" type="checkbox" />
-            <span>コマンドを自動で許可する</span>
+            <span>Auto-approve commands</span>
           </label>
-          <p class="hint">オフの場合、コパイロットがファイル操作やコマンドを実行する前に確認を求めます。</p>
+          <p class="hint">When off, the copilot asks for confirmation before running file operations or commands.</p>
         </div>
         <div class="copilot-quick">
-          <button id="btn-explain" type="button">コードを説明</button>
-          <button id="btn-fix" type="button">バグを直す</button>
+          <button id="btn-explain" type="button">Explain Code</button>
+          <button id="btn-fix" type="button">Fix Bugs</button>
         </div>
         <div class="copilot-ask">
-          <textarea id="copilot-question" rows="3" placeholder="コードについて質問する…"></textarea>
-          <button id="btn-ask" type="button" class="primary">質問する</button>
+          <textarea id="copilot-question" rows="3" placeholder="Ask about your code…"></textarea>
+          <button id="btn-ask" type="button" class="primary">Ask</button>
         </div>
         <div id="copilot-approval" class="copilot-approval" hidden>
-          <div class="approval-title">コパイロットが次の操作をしようとしています</div>
+          <div class="approval-title">The copilot wants to run these operations</div>
           <div id="approval-list"></div>
           <div class="approval-actions">
-            <button id="btn-approve-run" type="button" class="primary">選択したものを実行</button>
-            <button id="btn-approve-deny" type="button">すべて拒否</button>
+            <button id="btn-approve-run" type="button" class="primary">Run Selected</button>
+            <button id="btn-approve-deny" type="button">Deny All</button>
           </div>
         </div>
-        <div id="copilot-answer" class="copilot-answer">Ollama に接続して質問すると、ここに回答が出ます。ローカルモデルなのでコードは外に出ません。</div>
+        <div id="copilot-answer" class="copilot-answer">Ask a question and the answer appears here. The model runs locally, so your code never leaves this machine.</div>
         <div id="copilot-log" class="copilot-log"></div>
         <div class="copilot-actions">
-          <button id="btn-copy-answer" type="button" disabled>コピー</button>
-          <button id="btn-insert-answer" type="button" disabled>エディタに挿入</button>
+          <button id="btn-copy-answer" type="button" disabled>Copy</button>
+          <button id="btn-insert-answer" type="button" disabled>Insert into Editor</button>
         </div>
       </aside>
     </div>
 
     <footer id="statusbar">
-      <span id="status-text">準備完了</span>
-      <span id="cli-status" class="cli-status" title="nexa CLI の状態">CLI 確認中…</span>
+      <span id="status-text">Ready</span>
+      <span id="cli-status" class="cli-status" title="nexa CLI status">Checking CLI…</span>
       <span id="cursor-pos"></span>
     </footer>
   </body>

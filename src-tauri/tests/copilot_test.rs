@@ -88,12 +88,12 @@ async fn copilot_ask_returns_answer() {
         &mock_url(ASK_PORT),
         "qwen2.5-coder:7b",
         "print(fib(10))\n",
-        "このコードを説明してください",
+        "Explain this code",
     )
     .await
     .expect("copilot_ask should succeed against the mock");
-    // The mock answers in Japanese; the answer text is returned as-is.
-    assert!(answer.contains("フィボナッチ"), "unexpected answer: {answer}");
+    // The mock answers in English; the answer text is returned as-is.
+    assert!(answer.contains("Fibonacci"), "unexpected answer: {answer}");
     assert!(answer.contains("```nexa"), "answer should carry a code block: {answer}");
     stop_mock(mock);
 }
@@ -105,7 +105,7 @@ async fn copilot_ask_fails_clearly_when_ollama_is_down() {
         &mock_url(DOWN_PORT),
         "qwen2.5-coder:7b",
         "print(1)",
-        "このコードを説明してください",
+        "Explain this code",
     )
     .await
     .expect_err("copilot_ask should fail when Ollama is down");
@@ -119,7 +119,7 @@ async fn copilot_ask_fails_clearly_when_ollama_is_down() {
 // --- Tool-calling flow (v2 addition 1) ---
 // The mock answers tool calls (see mock_ollama.py): it returns a read_file
 // call when the question names a /tmp/... path, a write_file call when the
-// question says "書き込んで", and a final answer once a tool result exists.
+// question says "write it", and a final answer once a tool result exists.
 
 const TOOL_READ_PORT: u16 = 11441;
 const TOOL_PENDING_PORT: u16 = 11442;
@@ -152,7 +152,7 @@ async fn copilot_chat_auto_approve_reads_file() {
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("hello.nexa");
     std::fs::write(&path, "print(\"from the file\")\n").unwrap();
-    let question = format!("このファイルを読み込んでください: {}", path.to_string_lossy());
+    let question = format!("Read this file: {}", path.to_string_lossy());
     let reply = nexa_studio_lib::copilot_chat_via_ollama(
         &mock_url(TOOL_READ_PORT),
         "qwen2.5-coder:7b",
@@ -173,7 +173,7 @@ async fn copilot_chat_auto_approve_reads_file() {
         "tool result should carry the file content: {}",
         reply.executed[0].result
     );
-    assert!(reply.answer.contains("完了です"), "final answer: {}", reply.answer);
+    assert!(reply.answer.contains("Done"), "final answer: {}", reply.answer);
     let _ = std::fs::remove_dir_all(&dir);
     stop_mock(mock);
 }
@@ -191,7 +191,7 @@ async fn copilot_chat_auto_approve_writes_file() {
     let dir = unique_tool_dir("autowrite");
     std::fs::create_dir_all(&dir).unwrap();
     let out = dir.join("out.nexa");
-    let question = format!("書き込んで: {}", out.to_string_lossy());
+    let question = format!("Write it to this file: {}", out.to_string_lossy());
     let reply = nexa_studio_lib::copilot_chat_via_ollama(
         &mock_url(TOOL_AUTO_WRITE_PORT),
         "qwen2.5-coder:7b",
@@ -228,7 +228,7 @@ async fn copilot_chat_pending_without_approval() {
     let dir = unique_tool_dir("pending");
     std::fs::create_dir_all(&dir).unwrap();
     let out = dir.join("out.nexa");
-    let question = format!("書き込んで: {}", out.to_string_lossy());
+    let question = format!("Write it to this file: {}", out.to_string_lossy());
     let reply = nexa_studio_lib::copilot_chat_via_ollama(
         &mock_url(TOOL_PENDING_PORT),
         "qwen2.5-coder:7b",
@@ -263,7 +263,7 @@ async fn copilot_continue_approve_writes_file() {
     let dir = unique_tool_dir("approve");
     std::fs::create_dir_all(&dir).unwrap();
     let out = dir.join("out.nexa");
-    let question = format!("書き込んで: {}", out.to_string_lossy());
+    let question = format!("Write it to this file: {}", out.to_string_lossy());
     let first = nexa_studio_lib::copilot_chat_via_ollama(
         &mock_url(TOOL_APPROVE_PORT),
         "qwen2.5-coder:7b",
@@ -316,7 +316,7 @@ async fn copilot_continue_deny_does_not_write() {
     let dir = unique_tool_dir("deny");
     std::fs::create_dir_all(&dir).unwrap();
     let out = dir.join("out.nexa");
-    let question = format!("書き込んで: {}", out.to_string_lossy());
+    let question = format!("Write it to this file: {}", out.to_string_lossy());
     let first = nexa_studio_lib::copilot_chat_via_ollama(
         &mock_url(TOOL_DENY_PORT),
         "qwen2.5-coder:7b",

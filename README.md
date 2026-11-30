@@ -9,7 +9,7 @@ The IDE for [NEXA](https://github.com/NEXA-New-Language/nexa) — write, check, 
 - **Check** — parse, semantic analysis, and lint; errors and warnings appear in the Problems pane with line and column. Click a problem to jump to it.
 - **Start screen** — on launch, a welcome screen shows recent projects (up to 10, remembered locally), a new-project button, an open-folder button, and quick links to the built-in samples. The Home button in the toolbar returns to it.
 - **Files** — New / Open / Save (Ctrl+S), folder tree for `.nexa` files (expand/collapse), built-in samples.
-- **Xcode-style UI** — clean toolbar with grouped actions, resizable sidebar / output panels (drag the splitters), light and dark themes (toolbar toggle, light by default).
+- **Xcode-style UI** — clean toolbar with grouped actions and icons, resizable sidebar / output panels (drag the splitters), light and dark themes (toolbar toggle, light by default). The UI is in English; a language toggle is a possible future addition.
 - **AI Copilot** — ask a local Ollama model about the code in the editor (right panel). Quick actions: explain the code, find and fix bugs. Answers can be copied or inserted into the editor. The model runs on your machine, so code never leaves it. The copilot can also *do* things: read/write files, list project files, run `nexa check` / `nexa run`, and run shell commands — each action asks for your approval first (see below).
 - **nexa CLI integration** — Studio detects the `nexa` CLI, shows its version in the status bar, installs it on one click when missing, and uses it for `nexa new` and `nexa run` when available (falling back to the embedded compiler otherwise).
 - **Shortcuts** — Ctrl/Cmd+S saves, Ctrl/Cmd+Enter runs.
@@ -24,7 +24,7 @@ ollama serve
 ollama pull qwen2.5-coder:7b
 ```
 
-Then open the copilot panel (✦ コパイロット in the toolbar), click 接続確認, and ask away. If Ollama is not running or the model is not pulled, the panel shows what to do in Japanese.
+Then open the Copilot panel in the toolbar, click Check Connection, and ask away. If Ollama is not running or the model is not pulled, the panel shows what to do.
 
 ### Copilot tools (commands)
 
@@ -35,7 +35,7 @@ When a task needs an action, the model replies with JSON tool calls and Studio r
 - `nexa_check` / `nexa_run` — check or run NEXA source (10s timeout for runs).
 - `shell` — run a shell command inside the project folder.
 
-**Approval (on by default):** before any tool runs, the panel lists the requested operations with a checkbox each — check what to allow and click 実行する, or すべて拒否 to refuse them all. Nothing runs without your approval unless you turn on コマンドを自動で許可する in the copilot settings. Executed commands and their results are shown in the panel log.
+**Approval (on by default):** before any tool runs, the panel lists the requested operations with a checkbox each — check what to allow and click Run Selected, or Deny All to refuse them all. Nothing runs without your approval unless you turn on Auto-approve commands in the copilot settings. Executed commands and their results are shown in the panel log.
 
 **Safety:** shell commands run only inside the opened project folder, and destructive commands (`rm -rf /`, `sudo`, pipes into a shell, fork bombs, …) are rejected by a blocklist. Tool results are truncated to 4000 characters.
 
@@ -43,10 +43,10 @@ When a task needs an action, the model replies with JSON tool calls and Studio r
 
 Studio embeds the NEXA compiler as a library, so it works with no CLI at all. When the `nexa` CLI is installed, Studio prefers it:
 
-- **Detection** — the status bar shows `CLI v1.1.0` (or `CLI 未インストール`). The CLI is found on `PATH` and in `~/.local/bin`.
+- **Detection** — the status bar shows `CLI v1.1.0` (or `CLI not installed`). The CLI is found on `PATH` and in `~/.local/bin`.
 - **Install** — click the status-bar indicator (or the CLI line on the start screen) to download the v1.1.0 release asset for your platform from GitHub, verify its SHA-256, and place the binary in `~/.local/bin`. Linux x86_64 / aarch64, macOS x86_64 (Apple Silicon runs it through Rosetta 2), and Windows x86_64 are supported.
-- **New project** — ＋ 新規プロジェクト uses `nexa new`; when the CLI is missing (or its creation fails), Studio creates the folder, `nexa.toml`, and `main.nexa` itself instead.
-- **Run** — for non-UI programs, 実行 uses `nexa run` in a temporary project when the CLI is available; otherwise it uses the embedded library. UI programs always use the embedded library (detached launch).
+- **New project** — New Project uses `nexa new`; when the CLI is missing (or its creation fails), Studio creates the folder, `nexa.toml`, and `main.nexa` itself instead.
+- **Run** — for non-UI programs, Run uses `nexa run` in a temporary project when the CLI is available; otherwise it uses the embedded library. UI programs always use the embedded library (detached launch).
 
 One limitation: when a run goes through the CLI, its diagnostics are plain text, so they are shown in the Output pane but not parsed into the Problems pane (the embedded library path still fills Problems).
 
@@ -55,11 +55,11 @@ One limitation: when a run goes through the CLI, its diagnostics are plain text,
 On launch Studio shows a welcome screen instead of jumping straight into the editor:
 
 - **Recent projects** — folders you opened or created, most recent first (up to 10, stored in localStorage). Click one to open it.
-- **＋ 新規プロジェクト** — create a project (via the CLI when available, otherwise locally) and open it.
-- **フォルダを開く** — open an existing project folder.
-- **Samples** — open one of the five built-in samples (はじめに / フィボナッチ / 配列 / 構造体 / UI カウンター) straight into the editor.
+- **New Project** — create a project (via the CLI when available, otherwise locally) and open it.
+- **Open Folder** — open an existing project folder.
+- **Samples** — open one of the five built-in samples (Hello, World / Fibonacci / Arrays & Loops / Structs / Counter (UI)) straight into the editor.
 
-The ホーム button in the toolbar returns to the start screen at any time.
+The Home button in the toolbar returns to the start screen at any time.
 
 ## How it works
 

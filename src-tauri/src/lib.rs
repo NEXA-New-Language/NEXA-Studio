@@ -142,7 +142,7 @@ fn run_nexa_via_library(file_name: &str, source: &str) -> RunResult {
             Ok(_) => {
                 return RunResult {
                     compiled: true,
-                    output: "UIアプリを起動しました。ウィンドウを閉じると終了します。".to_string(),
+                    output: "Launched the UI app. Close its window to quit.".to_string(),
                     exit_code: None,
                     timed_out: false,
                     launched_ui: true,
@@ -153,7 +153,7 @@ fn run_nexa_via_library(file_name: &str, source: &str) -> RunResult {
                 let _ = std::fs::remove_file(&bin);
                 return RunResult {
                     compiled: true,
-                    output: format!("UIアプリの起動に失敗しました: {e}"),
+                    output: format!("Failed to launch the UI app: {e}"),
                     exit_code: None,
                     timed_out: false,
                     launched_ui: false,
@@ -220,7 +220,7 @@ fn run_child_with_timeout(
     }
     if timed_out {
         output.push_str(&format!(
-            "\n[実行が {timeout_secs} 秒を超えたため停止しました]"
+            "\n[Stopped: execution exceeded {timeout_secs} seconds]"
         ));
     }
     (output, exit_code, timed_out)
@@ -236,7 +236,7 @@ fn run_binary_with_timeout(bin: &Path) -> RunResult {
         Err(e) => {
             return RunResult {
                 compiled: true,
-                output: format!("プログラムの起動に失敗しました: {e}"),
+                output: format!("Failed to start the program: {e}"),
                 exit_code: None,
                 timed_out: false,
                 launched_ui: false,
@@ -261,7 +261,7 @@ fn run_binary_with_timeout(bin: &Path) -> RunResult {
 fn list_nexa_files(folder: String) -> Result<Vec<String>, String> {
     let mut files = Vec::new();
     let entries = std::fs::read_dir(&folder)
-        .map_err(|e| format!("フォルダを開けませんでした ({folder}): {e}"))?;
+        .map_err(|e| format!("Could not open folder ({folder}): {e}"))?;
     for entry in entries.flatten() {
         let path = entry.path();
         if path.is_file() && path.extension().map(|e| e == "nexa").unwrap_or(false) {
@@ -336,19 +336,19 @@ fn collect_tree(dir: &Path, depth: usize) -> Vec<TreeNode> {
 fn list_nexa_tree(folder: String) -> Result<Vec<TreeNode>, String> {
     let root = Path::new(&folder);
     if !root.is_dir() {
-        return Err(format!("フォルダを開けませんでした ({folder})"));
+        return Err(format!("Could not open folder ({folder})"));
     }
     Ok(collect_tree(root, 0))
 }
 
 #[tauri::command]
 fn read_file(path: String) -> Result<String, String> {
-    std::fs::read_to_string(&path).map_err(|e| format!("読めませんでした ({path}): {e}"))
+    std::fs::read_to_string(&path).map_err(|e| format!("Could not read ({path}): {e}"))
 }
 
 #[tauri::command]
 fn write_file(path: String, content: String) -> Result<(), String> {
-    std::fs::write(&path, content).map_err(|e| format!("保存できませんでした ({path}): {e}"))
+    std::fs::write(&path, content).map_err(|e| format!("Could not save ({path}): {e}"))
 }
 
 // ---------------------------------------------------------------------------
@@ -431,7 +431,7 @@ struct TagModel {
 
 fn build_copilot_prompt(code: &str, question: &str) -> String {
     format!(
-        r#"You are an AI copilot inside NEXA Studio, a desktop IDE for the NEXA language. Answer in Japanese, clearly and concisely.
+        r#"You are an AI copilot inside NEXA Studio, a desktop IDE for the NEXA language. Answer in English, clearly and concisely.
 
 NEXA REFERENCE:
 {grammar}
@@ -468,7 +468,7 @@ async fn call_ollama_chat(
         .await
         .map_err(|e| {
             format!(
-                "Ollama に接続できませんでした ({url})。Ollama が起動しているか確認してください（ollama serve）。詳細: {e}",
+                "Could not connect to Ollama ({url}). Check that Ollama is running (ollama serve). Details: {e}",
                 url = url,
                 e = e
             )
@@ -477,7 +477,7 @@ async fn call_ollama_chat(
         let status = resp.status();
         let body = resp.text().await.unwrap_or_default();
         return Err(format!(
-            "Ollama がエラーを返しました ({status})。モデル '{model}' が pull されているか確認してください（ollama pull {model}）。{body}",
+            "Ollama returned an error ({status}). Check that model '{model}' is pulled (ollama pull {model}). {body}",
             status = status,
             model = model,
             body = body,
@@ -486,10 +486,10 @@ async fn call_ollama_chat(
     let parsed: ChatResponse = resp
         .json()
         .await
-        .map_err(|e| format!("Ollama の応答を読み取れませんでした: {e}"))?;
+        .map_err(|e| format!("Could not read Ollama's response: {e}"))?;
     let answer = parsed.message.content.trim().to_string();
     if answer.is_empty() {
-        return Err("モデルが空の応答を返しました。もう一度試してください。".to_string());
+        return Err("The model returned an empty response. Please try again.".to_string());
     }
     Ok(answer)
 }
@@ -524,21 +524,21 @@ pub async fn list_ollama_models(ollama_url: &str) -> Result<Vec<String>, String>
         .await
         .map_err(|e| {
             format!(
-                "Ollama に接続できませんでした ({url})。Ollama を起動してください（ollama serve）。詳細: {e}",
+                "Could not connect to Ollama ({url}). Start Ollama (ollama serve). Details: {e}",
                 url = url,
                 e = e
             )
         })?;
     if !resp.status().is_success() {
         return Err(format!(
-            "Ollama がエラーを返しました ({})",
+            "Ollama returned an error ({})",
             resp.status()
         ));
     }
     let parsed: TagsResponse = resp
         .json()
         .await
-        .map_err(|e| format!("Ollama の応答を読み取れませんでした: {e}"))?;
+        .map_err(|e| format!("Could not read Ollama's response: {e}"))?;
     Ok(parsed.models.into_iter().map(|m| m.name).collect())
 }
 
@@ -613,7 +613,7 @@ fn copilot_system_message(code: &str) -> ChatMessage {
     ChatMessage {
         role: "system".to_string(),
         content: format!(
-            r#"You are an AI copilot inside NEXA Studio, a desktop IDE for the NEXA language. Answer in Japanese, clearly and concisely.
+            r#"You are an AI copilot inside NEXA Studio, a desktop IDE for the NEXA language. Answer in English, clearly and concisely.
 
 NEXA REFERENCE:
 {grammar}
@@ -667,7 +667,7 @@ fn parse_tool_calls(reply: &str) -> Option<Vec<ToolCall>> {
 fn truncate_result(text: &str) -> String {
     if text.chars().count() > TOOL_RESULT_LIMIT {
         let mut t: String = text.chars().take(TOOL_RESULT_LIMIT).collect();
-        t.push_str("\n…(省略)");
+        t.push_str("\n…(truncated)");
         t
     } else {
         text.to_string()
@@ -734,12 +734,12 @@ pub fn validate_shell_command(
     project_dir: &Path,
 ) -> Result<(), String> {
     if command.trim().is_empty() {
-        return Err("空のコマンドは実行できません。".to_string());
+        return Err("Cannot run an empty command.".to_string());
     }
     let lower = command.to_lowercase();
     for pat in SHELL_BLOCKED {
         if lower.contains(pat) {
-            return Err(format!("危険なコマンドのため実行しません: {pat}"));
+            return Err(format!("Refusing to run a dangerous command: {pat}"));
         }
     }
     let base = project_dir
@@ -752,7 +752,7 @@ pub fn validate_shell_command(
     };
     let cwd_canon = cwd_abs.canonicalize().unwrap_or(cwd_abs);
     if !cwd_canon.starts_with(&base) {
-        return Err("シェルはプロジェクトフォルダの中でのみ実行できます。".to_string());
+        return Err("Shell commands can only run inside the project folder.".to_string());
     }
     Ok(())
 }
@@ -774,13 +774,13 @@ fn run_shell_command(command: &str, cwd: &Path) -> String {
         .spawn()
     {
         Ok(c) => c,
-        Err(e) => return format!("シェルの起動に失敗しました: {e}"),
+        Err(e) => return format!("Failed to start the shell: {e}"),
     };
     let (output, exit_code, timed_out) = run_child_with_timeout(child, 10);
     let mut s = output;
     if !timed_out {
         s.push_str(&format!(
-            "[終了コード {}]",
+            "[exit code {}]",
             exit_code
                 .map(|c| c.to_string())
                 .unwrap_or_else(|| "?".to_string())
@@ -797,9 +797,9 @@ fn execute_tool(call: &ToolCall, project_dir: &Option<String>) -> ExecutedTool {
         "read_file" => match arg_str(args, "path") {
             Some(p) => match std::fs::read_to_string(p) {
                 Ok(c) => (truncate_result(&c), false),
-                Err(e) => (format!("読み込めませんでした ({p}): {e}"), false),
+                Err(e) => (format!("Could not read ({p}): {e}"), false),
             },
-            None => ("read_file には path が必要です。".to_string(), false),
+            None => ("read_file needs a path.".to_string(), false),
         },
         "write_file" => match (arg_str(args, "path"), arg_str(args, "content")) {
             (Some(p), Some(c)) => {
@@ -810,11 +810,11 @@ fn execute_tool(call: &ToolCall, project_dir: &Option<String>) -> ExecutedTool {
                     }
                 }
                 match std::fs::write(path, c) {
-                    Ok(()) => (format!("保存しました: {p}"), false),
-                    Err(e) => (format!("保存できませんでした ({p}): {e}"), false),
+                    Ok(()) => (format!("Saved: {p}"), false),
+                    Err(e) => (format!("Could not save ({p}): {e}"), false),
                 }
             }
-            _ => ("write_file には path と content が必要です。".to_string(), false),
+            _ => ("write_file needs a path and content.".to_string(), false),
         },
         "list_files" => {
             let folder = arg_str(args, "folder")
@@ -826,7 +826,7 @@ fn execute_tool(call: &ToolCall, project_dir: &Option<String>) -> ExecutedTool {
                     let tree = collect_tree(Path::new(&folder), 0);
                     (truncate_result(&format_tree(&tree, 0)), false)
                 }
-                _ => (format!("フォルダを開けませんでした ({folder})"), false),
+                _ => (format!("Could not open folder ({folder})"), false),
             }
         }
         "nexa_check" => {
@@ -834,7 +834,7 @@ fn execute_tool(call: &ToolCall, project_dir: &Option<String>) -> ExecutedTool {
             let source = arg_str(args, "source").unwrap_or("");
             let r = check_nexa(file_name.to_string(), source.to_string());
             if r.ok {
-                ("チェック OK：問題ありません。".to_string(), false)
+                ("Check OK: no problems.".to_string(), false)
             } else {
                 let mut out = String::new();
                 for d in &r.diagnostics {
@@ -848,7 +848,7 @@ fn execute_tool(call: &ToolCall, project_dir: &Option<String>) -> ExecutedTool {
             let source = arg_str(args, "source").unwrap_or("");
             let r = run_nexa_impl(file_name.to_string(), source.to_string(), None);
             if !r.compiled {
-                let mut out = String::from("コンパイルエラー:\n");
+                let mut out = String::from("Compile error:\n");
                 for d in &r.diagnostics {
                     out.push_str(&format!("{} {}:{} — {}\n", d.severity, d.line, d.col, d.message));
                 }
@@ -864,7 +864,7 @@ fn execute_tool(call: &ToolCall, project_dir: &Option<String>) -> ExecutedTool {
                     return ExecutedTool {
                         tool: call.tool.clone(),
                         args: args.clone(),
-                        result: "shell には command が必要です。".to_string(),
+                        result: "shell needs a command.".to_string(),
                         approved: true,
                         blocked: false,
                     }
@@ -874,7 +874,7 @@ fn execute_tool(call: &ToolCall, project_dir: &Option<String>) -> ExecutedTool {
                 return ExecutedTool {
                     tool: call.tool.clone(),
                     args: args.clone(),
-                    result: "シェルを使うにはプロジェクトフォルダを開いてください。".to_string(),
+                    result: "Open a project folder to use the shell.".to_string(),
                     approved: true,
                     blocked: false,
                 };
@@ -895,7 +895,7 @@ fn execute_tool(call: &ToolCall, project_dir: &Option<String>) -> ExecutedTool {
             }
             (run_shell_command(command, &cwd), false)
         }
-        other => (format!("不明なツールです: {other}"), false),
+        other => (format!("Unknown tool: {other}"), false),
     };
     ExecutedTool {
         tool: call.tool.clone(),
@@ -982,7 +982,7 @@ async fn copilot_turns(
     }
     Ok(CopilotReply {
         done: true,
-        answer: "ツール呼び出しが上限（5ターン）に達したため、ここで終了します。".to_string(),
+        answer: "Tool-call limit (5 turns) reached; stopping here.".to_string(),
         pending: vec![],
         executed,
         history: strip_system_message(messages),
@@ -1039,7 +1039,7 @@ pub async fn copilot_continue_via_ollama(
         round_results.push(ExecutedTool {
             tool: call.tool.clone(),
             args: call.args.clone(),
-            result: "ユーザーが拒否しました。".to_string(),
+            result: "The user declined.".to_string(),
             approved: false,
             blocked: false,
         });
@@ -1210,7 +1210,7 @@ pub fn cli_asset_name() -> Result<&'static str, String> {
         ("macos", "aarch64") => Ok("nexa-1.1.0-x86_64-macos.tar.gz"),
         ("windows", "x86_64") => Ok("nexa-1.1.0-x86_64-windows.zip"),
         _ => Err(format!(
-            "このプラットフォーム ({os}/{arch}) 用の nexa CLI アセットがありません。"
+            "No nexa CLI asset for this platform ({os}/{arch})."
         )),
     }
 }
@@ -1229,17 +1229,17 @@ async fn download_cli_asset(asset: &str) -> Result<Vec<u8>, String> {
         .get(&url)
         .send()
         .await
-        .map_err(|e| format!("CLI のダウンロードに失敗しました ({url}): {e}"))?;
+        .map_err(|e| format!("Failed to download the CLI ({url}): {e}"))?;
     if !resp.status().is_success() {
         return Err(format!(
-            "CLI のダウンロードに失敗しました ({url}): HTTP {}",
+            "Failed to download the CLI ({url}): HTTP {}",
             resp.status()
         ));
     }
     resp.bytes()
         .await
         .map(|b| b.to_vec())
-        .map_err(|e| format!("CLI のダウンロードに失敗しました: {e}"))
+        .map_err(|e| format!("Failed to download the CLI: {e}"))
 }
 
 /// Download the v1.1.0 CLI release asset, verify its SHA-256, and install
@@ -1255,7 +1255,7 @@ pub async fn install_nexa_cli_from_release() -> Result<CliStatus, String> {
         .unwrap_or_default();
     let expected = sha_text.split_whitespace().next().unwrap_or("");
     if !expected.is_empty() && sha256_hex(&bytes) != expected {
-        return Err("ダウンロードした CLI の SHA-256 が一致しません。もう一度試してください。".to_string());
+        return Err("The downloaded CLI's SHA-256 does not match. Please try again.".to_string());
     }
     let tmp = std::env::temp_dir().join(format!(
         "nexa-cli-install-{}-{}",
@@ -1265,11 +1265,11 @@ pub async fn install_nexa_cli_from_release() -> Result<CliStatus, String> {
             .map(|d| d.as_nanos())
             .unwrap_or(0)
     ));
-    std::fs::create_dir_all(&tmp).map_err(|e| format!("一時フォルダを作れませんでした: {e}"))?;
+    std::fs::create_dir_all(&tmp).map_err(|e| format!("Could not create a temporary folder: {e}"))?;
     let archive = tmp.join(asset);
-    std::fs::write(&archive, &bytes).map_err(|e| format!("アーカイブを保存できませんでした: {e}"))?;
+    std::fs::write(&archive, &bytes).map_err(|e| format!("Could not save the archive: {e}"))?;
     let extract = tmp.join("extracted");
-    std::fs::create_dir_all(&extract).map_err(|e| format!("展開フォルダを作れませんでした: {e}"))?;
+    std::fs::create_dir_all(&extract).map_err(|e| format!("Could not create the extraction folder: {e}"))?;
     let status = if asset.ends_with(".zip") {
         #[cfg(windows)]
         {
@@ -1297,9 +1297,9 @@ pub async fn install_nexa_cli_from_release() -> Result<CliStatus, String> {
             .arg(&extract)
             .status()
     };
-    let status = status.map_err(|e| format!("アーカイブを展開できませんでした: {e}"))?;
+    let status = status.map_err(|e| format!("Could not extract the archive: {e}"))?;
     if !status.success() {
-        return Err("アーカイブの展開に失敗しました。".to_string());
+        return Err("Failed to extract the archive.".to_string());
     }
     // Find the nexa binary inside the extracted archive.
     let bin_name = nexa_binary_name();
@@ -1307,7 +1307,7 @@ pub async fn install_nexa_cli_from_release() -> Result<CliStatus, String> {
     let mut stack = vec![extract.clone()];
     while let Some(dir) = stack.pop() {
         for entry in std::fs::read_dir(&dir)
-            .map_err(|e| format!("展開結果を読めませんでした: {e}"))?
+            .map_err(|e| format!("Could not read the extracted files: {e}"))?
             .flatten()
         {
             let p = entry.path();
@@ -1323,15 +1323,15 @@ pub async fn install_nexa_cli_from_release() -> Result<CliStatus, String> {
         }
     }
     let Some(src) = found else {
-        return Err("アーカイブの中に nexa バイナリが見つかりませんでした。".to_string());
+        return Err("No nexa binary found in the archive.".to_string());
     };
     let home = std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
-        .ok_or("ホームフォルダが分かりません。")?;
+        .ok_or("Could not find the home folder.")?;
     let dest_dir = PathBuf::from(home).join(".local").join("bin");
-    std::fs::create_dir_all(&dest_dir).map_err(|e| format!("~/.local/bin を作れませんでした: {e}"))?;
+    std::fs::create_dir_all(&dest_dir).map_err(|e| format!("Could not create ~/.local/bin: {e}"))?;
     let dest = dest_dir.join(bin_name);
-    std::fs::copy(&src, &dest).map_err(|e| format!("nexa をインストールできませんでした: {e}"))?;
+    std::fs::copy(&src, &dest).map_err(|e| format!("Could not install nexa: {e}"))?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -1351,31 +1351,31 @@ pub fn create_nexa_project_impl(
     cli: Option<PathBuf>,
 ) -> Result<String, String> {
     if name.trim().is_empty() || name.contains('/') || name.contains('\\') {
-        return Err("プロジェクト名が正しくありません。".to_string());
+        return Err("Invalid project name.".to_string());
     }
     let nexa = match cli.or_else(find_nexa_cli) {
         Some(p) => p,
         None => {
             return Err(
-                "nexa CLI がインストールされていません。ステータスバーからインストールしてください。"
+                "The nexa CLI is not installed. Install it from the status bar."
                     .to_string(),
             )
         }
     };
     let parent_path = Path::new(parent);
     if !parent_path.is_dir() {
-        return Err(format!("フォルダが見つかりません: {parent}"));
+        return Err(format!("Folder not found: {parent}"));
     }
     let out = Command::new(&nexa)
         .arg("new")
         .arg(name)
         .current_dir(parent_path)
         .output()
-        .map_err(|e| format!("nexa new を実行できませんでした: {e}"))?;
+        .map_err(|e| format!("Could not run nexa new: {e}"))?;
     let project = parent_path.join(name);
     if !project.is_dir() {
         let stderr = String::from_utf8_lossy(&out.stderr);
-        return Err(format!("プロジェクトを作成できませんでした。{stderr}"));
+        return Err(format!("Could not create the project. {stderr}"));
     }
     Ok(project.to_string_lossy().to_string())
 }
@@ -1432,25 +1432,25 @@ fn run_nexa_via_cli(cli: &Path, file_name: &str, source: &str) -> RunResult {
 /// Used when the CLI is not installed. Callable from tests.
 pub fn create_nexa_project_local(name: &str, parent: &str) -> Result<String, String> {
     if name.trim().is_empty() || name.contains('/') || name.contains('\\') {
-        return Err("プロジェクト名が正しくありません。".to_string());
+        return Err("Invalid project name.".to_string());
     }
     let parent_path = Path::new(parent);
     if !parent_path.is_dir() {
-        return Err(format!("フォルダが見つかりません: {parent}"));
+        return Err(format!("Folder not found: {parent}"));
     }
     let project = parent_path.join(name);
     if project.exists() {
-        return Err(format!("すでに存在します: {}", project.display()));
+        return Err(format!("Already exists: {}", project.display()));
     }
     std::fs::create_dir_all(&project)
-        .map_err(|e| format!("フォルダを作成できませんでした: {e}"))?;
+        .map_err(|e| format!("Could not create the folder: {e}"))?;
     std::fs::write(
         project.join("nexa.toml"),
         format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\n"),
     )
-    .map_err(|e| format!("nexa.toml を作成できませんでした: {e}"))?;
+    .map_err(|e| format!("Could not create nexa.toml: {e}"))?;
     std::fs::write(project.join("main.nexa"), "print(\"Hello, NEXA!\")\n")
-        .map_err(|e| format!("main.nexa を作成できませんでした: {e}"))?;
+        .map_err(|e| format!("Could not create main.nexa: {e}"))?;
     Ok(project.to_string_lossy().to_string())
 }
 
@@ -1557,7 +1557,7 @@ mod tests {
         let r = run_nexa("loop.nexa".to_string(), "while true {}\n".to_string());
         assert!(r.compiled);
         assert!(r.timed_out, "infinite loop should time out");
-        assert!(r.output.contains("10 秒"));
+        assert!(r.output.contains("10 seconds"));
     }
 
     #[test]
@@ -1614,11 +1614,11 @@ mod tests {
 
     #[test]
     fn copilot_prompt_includes_grammar_code_and_question() {
-        let prompt = build_copilot_prompt("print(1)\n", "このコードを説明してください");
+        let prompt = build_copilot_prompt("print(1)\n", "Explain this code");
         assert!(prompt.contains("NEXA REFERENCE"), "prompt: {prompt}");
         assert!(prompt.contains("print(1)"));
-        assert!(prompt.contains("このコードを説明してください"));
-        assert!(prompt.contains("Japanese"), "prompt should ask for Japanese: {prompt}");
+        assert!(prompt.contains("Explain this code"));
+        assert!(prompt.contains("English"), "prompt should ask for English: {prompt}");
     }
 
     // --- Addition 1: tool-call parsing and shell guard ---
@@ -1646,7 +1646,7 @@ mod tests {
 
     #[test]
     fn parse_tool_calls_plain_answer_is_none() {
-        assert!(parse_tool_calls("このコードはフィボナッチ数を計算します。").is_none());
+        assert!(parse_tool_calls("This code computes Fibonacci numbers.").is_none());
         assert!(parse_tool_calls("").is_none());
         assert!(parse_tool_calls("{\"not_tool_calls\": []}").is_none());
     }

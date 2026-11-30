@@ -8,14 +8,14 @@ export interface Sample {
 
 export const SAMPLES: Sample[] = [
   {
-    name: "はじめに (Hello)",
+    name: "Hello, World",
     file: "hello.nexa",
     code: `print("Hello, NEXA!")
 print(1 + 2 * 3)
 `,
   },
   {
-    name: "フィボナッチ",
+    name: "Fibonacci",
     file: "fib.nexa",
     code: `action fib(n) {
     if n < 2 {
@@ -29,7 +29,7 @@ print(fib(20))
 `,
   },
   {
-    name: "配列と繰り返し",
+    name: "Arrays & Loops",
     file: "arrays.nexa",
     code: `let scores = [10, 20, 30, 40, 50]
 let total = 0
@@ -44,7 +44,7 @@ print(len(scores))
 `,
   },
   {
-    name: "構造体",
+    name: "Structs",
     file: "structs.nexa",
     code: `struct Point {
     x: Int
@@ -61,7 +61,7 @@ print(p.x)
 `,
   },
   {
-    name: "カウンター (UI)",
+    name: "Counter (UI)",
     file: "ui_counter.nexa",
     code: `app {
     title("Counter")
@@ -70,7 +70,7 @@ print(p.x)
     state count = 0
 
     Text(count)
-    Button("増やす") {
+    Button("Increment") {
         on_click {
             count = count + 1
         }

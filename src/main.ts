@@ -94,6 +94,16 @@ const expandedDirs = new Set<string>();
 const languageCompartment = new Compartment();
 const themeCompartment = new Compartment();
 
+// Inline SVG icons (24x24 viewBox, stroke/fill: currentColor).
+const ICON_MOON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+const ICON_SUN =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>';
+const ICON_FOLDER =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
+const ICON_FILE =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>';
+
 // ---------------------------------------------------------------------------
 // Theme (light default, Xcode-like; dark mirrors the v1 palette)
 // ---------------------------------------------------------------------------
@@ -107,7 +117,10 @@ function applyTheme(theme: "light" | "dark") {
   document.documentElement.dataset.theme = theme;
   localStorage.setItem(THEME_KEY, theme);
   const btn = $("btn-theme") as HTMLButtonElement;
-  btn.textContent = theme === "light" ? "◐ ダーク" : "◐ ライト";
+  btn.innerHTML =
+    theme === "light"
+      ? `${ICON_MOON}<span>Dark</span>`
+      : `${ICON_SUN}<span>Light</span>`;
   if (view) {
     view.dispatch({
       effects: themeCompartment.reconfigure(theme === "dark" ? oneDark : []),
@@ -174,13 +187,13 @@ function showProblems(diagnostics: Diag[]) {
   const badge = $("problems-badge") as HTMLElement;
   badge.textContent = diagnostics.length > 0 ? String(diagnostics.length) : "";
   if (diagnostics.length === 0) {
-    problemsEl.textContent = "問題はありません。";
+    problemsEl.textContent = "No problems.";
     return;
   }
   for (const d of diagnostics) {
     const row = document.createElement("div");
     row.className = `problem ${d.severity.toLowerCase()}`;
-    row.textContent = `${d.severity === "Error" ? "エラー" : "警告"} ${d.line}:${d.col} — ${d.message}`;
+    row.textContent = `${d.severity === "Error" ? "Error" : "Warning"} ${d.line}:${d.col} — ${d.message}`;
     row.title = d.rendered;
     row.addEventListener("click", () => gotoLine(d.line, d.col));
     problemsEl.appendChild(row);
@@ -195,11 +208,11 @@ function fileName(): string {
 async function runCode() {
   const code = editorCode();
   if (!code.trim()) {
-    showOutput("コードが空です。");
+    showOutput("The code is empty.");
     return;
   }
-  setStatus("コンパイル中…");
-  showOutput("実行中…");
+  setStatus("Compiling…");
+  showOutput("Running…");
   try {
     const result = await invoke<RunResult>("run_nexa", {
       fileName: fileName(),
@@ -207,45 +220,45 @@ async function runCode() {
     });
     if (!result.compiled) {
       showProblems(result.diagnostics);
-      setStatus("コンパイルエラー");
+      setStatus("Compile error");
       return;
     }
     showProblems([]);
-    showOutput(result.output || "(出力なし)");
+    showOutput(result.output || "(no output)");
     if (result.launched_ui) {
-      setStatus("UIアプリを起動しました");
+      setStatus("Launched the UI app");
     } else if (result.timed_out) {
-      setStatus("実行がタイムアウトしました (10秒)");
+      setStatus("Timed out (10 seconds)");
     } else {
-      setStatus(`終了コード ${result.exit_code ?? "?"}`);
+      setStatus(`Exit code ${result.exit_code ?? "?"}`);
     }
   } catch (e) {
-    showOutput(`エラー: ${String(e)}`);
-    setStatus("エラー");
+    showOutput(`Error: ${String(e)}`);
+    setStatus("Error");
   }
 }
 
 async function checkCode() {
   const code = editorCode();
-  setStatus("チェック中…");
+  setStatus("Checking…");
   try {
     const result = await invoke<CheckResult>("check_nexa", {
       fileName: fileName(),
       source: code,
     });
     showProblems(result.diagnostics);
-    setStatus(result.ok ? "問題ありません" : `${result.diagnostics.length}件の問題`);
+    setStatus(result.ok ? "No problems" : result.diagnostics.length === 1 ? "1 problem" : `${result.diagnostics.length} problems`);
   } catch (e) {
-    showOutput(`エラー: ${String(e)}`);
-    setStatus("エラー");
+    showOutput(`Error: ${String(e)}`);
+    setStatus("Error");
   }
 }
 
 async function newFile() {
-  if (dirty && !confirm("保存していない変更があります。破棄しますか？")) return;
+  if (dirty && !confirm("You have unsaved changes. Discard them?")) return;
   currentPath = null;
   setEditorCode("");
-  setStatus("新規ファイル");
+  setStatus("New file");
 }
 
 async function openFile() {
@@ -264,7 +277,7 @@ async function loadFile(path: string) {
     setStatus(path);
     if (currentFolder) await refreshFileList();
   } catch (e) {
-    showOutput(`エラー: ${String(e)}`);
+    showOutput(`Error: ${String(e)}`);
   }
 }
 
@@ -277,9 +290,9 @@ async function saveFile() {
     await invoke("write_file", { path: currentPath, content: editorCode() });
     dirty = false;
     setFileName();
-    setStatus(`保存しました: ${currentPath}`);
+    setStatus(`Saved: ${currentPath}`);
   } catch (e) {
-    showOutput(`エラー: ${String(e)}`);
+    showOutput(`Error: ${String(e)}`);
   }
 }
 
@@ -335,7 +348,7 @@ function renderRecentList() {
   if (recents.length === 0) {
     const empty = document.createElement("div");
     empty.className = "empty";
-    empty.textContent = "まだプロジェクトを開いていません。";
+    empty.textContent = "No recent projects yet.";
     listEl.appendChild(empty);
     return;
   }
@@ -405,14 +418,14 @@ async function openFolder() {
 // ---------------------------------------------------------------------------
 
 async function createNewProject() {
-  const name = window.prompt("プロジェクト名を入力してください", "my-nexa-app");
+  const name = window.prompt("Enter a project name", "my-nexa-app");
   if (!name || !name.trim()) return;
   const parent = await openDialog({
     directory: true,
-    title: "プロジェクトを作る場所を選んでください",
+    title: "Choose where to create the project",
   });
   if (typeof parent !== "string") return;
-  setStatus("プロジェクトを作成中…");
+  setStatus("Creating project…");
   const trimmed = name.trim();
   try {
     let project: string;
@@ -429,7 +442,7 @@ async function createNewProject() {
           name: trimmed,
           parent,
         });
-        setStatus(`CLI での作成に失敗したため、ローカルで作成しました: ${String(cliErr)}`);
+        setStatus(`CLI creation failed, so the project was created locally: ${String(cliErr)}`);
       }
     } else {
       project = await invoke<string>("create_nexa_project_fallback", {
@@ -439,10 +452,10 @@ async function createNewProject() {
     }
     await openProjectFolder(project);
     await loadFile(`${project.replace(/[/\\]$/, "")}/main.nexa`);
-    setStatus(`プロジェクトを作成しました: ${project}`);
+    setStatus(`Created project: ${project}`);
   } catch (e) {
-    showOutput(`プロジェクトを作成できませんでした: ${String(e)}`);
-    setStatus("プロジェクト作成に失敗しました");
+    showOutput(`Could not create the project: ${String(e)}`);
+    setStatus("Failed to create the project");
   }
 }
 
@@ -455,23 +468,23 @@ let cliInstalled = false;
 async function checkCli() {
   const el = $("cli-status");
   const startEl = $("start-cli");
-  el.textContent = "CLI 確認中…";
-  if (startEl) startEl.textContent = "CLI: 確認中…";
+  el.textContent = "Checking CLI…";
+  if (startEl) startEl.textContent = "CLI: Checking…";
   try {
     const st = await invoke<CliStatus>("check_nexa_cli", {});
     cliInstalled = st.installed;
     if (st.installed) {
       el.textContent = `CLI v${st.version ?? "?"}`;
       el.title = `nexa CLI ${st.version ?? ""} (${st.path ?? ""})`;
-      if (startEl) startEl.textContent = `nexa CLI v${st.version ?? "?"} がインストールされています`;
+      if (startEl) startEl.textContent = `nexa CLI v${st.version ?? "?"} is installed`;
     } else {
-      el.textContent = "CLI 未インストール";
-      el.title = "nexa CLI が見つかりません。クリックでインストールします。";
-      if (startEl) startEl.textContent = "nexa CLI は未インストールです（クリックでインストール）";
+      el.textContent = "CLI not installed";
+      el.title = "nexa CLI not found. Click to install.";
+      if (startEl) startEl.textContent = "nexa CLI is not installed (click to install)";
     }
   } catch {
-    el.textContent = "CLI 未確認";
-    if (startEl) startEl.textContent = "CLI: 未確認";
+    el.textContent = "CLI unknown";
+    if (startEl) startEl.textContent = "CLI: unknown";
   }
 }
 
@@ -479,24 +492,24 @@ async function installCli() {
   if (cliInstalled) return;
   if (
     !confirm(
-      "nexa CLI (v1.1.0) をダウンロードして ~/.local/bin にインストールしますか？\n（GitHub のリリースアセットを使い、SHA-256 を検証します）",
+      "Download nexa CLI (v1.1.0) and install it to ~/.local/bin?\n(It uses the GitHub release asset and verifies its SHA-256.)",
     )
   ) {
     return;
   }
-  setStatus("CLI をインストール中…");
+  setStatus("Installing CLI…");
   try {
     const st = await invoke<CliStatus>("install_nexa_cli", {});
     cliInstalled = st.installed;
     await checkCli();
     setStatus(
       st.installed
-        ? `CLI をインストールしました (v${st.version ?? "?"})`
-        : "CLI のインストールに失敗しました",
+        ? `Installed the CLI (v${st.version ?? "?"})`
+        : "Failed to install the CLI",
     );
   } catch (e) {
-    setStatus("CLI のインストールに失敗しました");
-    showOutput(`CLI のインストールに失敗しました: ${String(e)}`);
+    setStatus("Failed to install the CLI");
+    showOutput(`Failed to install the CLI: ${String(e)}`);
   }
 }
 
@@ -511,6 +524,10 @@ function renderTree(nodes: TreeNode[], container: HTMLElement, depth: number) {
       const open = expandedDirs.has(n.path);
       toggle.textContent = open ? "▾" : "▸";
       row.appendChild(toggle);
+      const folderIcon = document.createElement("span");
+      folderIcon.className = "tree-icon folder";
+      folderIcon.innerHTML = ICON_FOLDER;
+      row.appendChild(folderIcon);
       const label = document.createElement("span");
       label.className = "tree-label";
       label.textContent = n.name;
@@ -531,8 +548,8 @@ function renderTree(nodes: TreeNode[], container: HTMLElement, depth: number) {
       container.appendChild(children);
     } else {
       const icon = document.createElement("span");
-      icon.className = "file-icon";
-      icon.textContent = "N";
+      icon.className = "tree-icon file";
+      icon.innerHTML = ICON_FILE;
       row.appendChild(icon);
       const label = document.createElement("span");
       label.className = "tree-label";
@@ -549,26 +566,26 @@ function renderTree(nodes: TreeNode[], container: HTMLElement, depth: number) {
 async function refreshFileList() {
   fileTreeEl.innerHTML = "";
   if (!currentFolder) {
-    fileTreeEl.textContent = "フォルダを開くと、.nexa ファイルがツリーに出ます。";
+    fileTreeEl.textContent = "Open a folder to see its .nexa files.";
     return;
   }
   try {
     const tree = await invoke<TreeNode[]>("list_nexa_tree", { folder: currentFolder });
     if (tree.length === 0) {
-      fileTreeEl.textContent = "このフォルダに .nexa ファイルはありません。";
+      fileTreeEl.textContent = "No .nexa files in this folder.";
       return;
     }
     renderTree(tree, fileTreeEl, 0);
   } catch (e) {
-    fileTreeEl.textContent = `エラー: ${String(e)}`;
+    fileTreeEl.textContent = `Error: ${String(e)}`;
   }
 }
 
 function openSample(s: (typeof SAMPLES)[number]) {
-  if (dirty && !confirm("保存していない変更があります。破棄しますか？")) return;
+  if (dirty && !confirm("You have unsaved changes. Discard them?")) return;
   currentPath = null;
   setEditorCode(s.code);
-  setStatus(`サンプル: ${s.name}`);
+  setStatus(`Sample: ${s.name}`);
   if (currentFolder) refreshFileList();
   showEditor();
 }
@@ -577,7 +594,14 @@ function buildSamples() {
   for (const s of SAMPLES) {
     const row = document.createElement("div");
     row.className = "file-row";
-    row.textContent = s.name;
+    const icon = document.createElement("span");
+    icon.className = "tree-icon file";
+    icon.innerHTML = ICON_FILE;
+    row.appendChild(icon);
+    const label = document.createElement("span");
+    label.className = "tree-label";
+    label.textContent = s.name;
+    row.appendChild(label);
     row.title = s.file;
     row.addEventListener("click", () => openSample(s));
     samplesEl.appendChild(row);
@@ -717,15 +741,15 @@ function setCopilotStatus(text: string, kind: "ok" | "bad" | "") {
 }
 
 async function checkOllama() {
-  setCopilotStatus("確認中…", "");
+  setCopilotStatus("Checking…", "");
   try {
     const models = await invoke<string[]>("check_ollama", { ollamaUrl: ollamaUrl() });
-    setCopilotStatus(`接続済み (${models.length}モデル)`, "ok");
-    setStatus(`Ollama に接続しました: ${models.join(", ") || "モデルなし"}`);
+    setCopilotStatus(`Connected (${models.length} ${models.length === 1 ? "model" : "models"})`, "ok");
+    setStatus(`Connected to Ollama: ${models.join(", ") || "no models"}`);
   } catch (e) {
-    setCopilotStatus("未接続", "bad");
-    answerEl.textContent = `${String(e)}\n\nOllama を起動して、モデルを pull してください:\nollama pull ${ollamaModel()}`;
-    setStatus("Ollama に接続できませんでした");
+    setCopilotStatus("Not connected", "bad");
+    answerEl.textContent = `${String(e)}\n\nStart Ollama and pull the model:\nollama pull ${ollamaModel()}`;
+    setStatus("Could not connect to Ollama");
   }
 }
 
@@ -734,17 +758,17 @@ function toolSummary(call: ToolCall): string {
   const pick = (k: string) => (typeof a[k] === "string" ? (a[k] as string) : "");
   switch (call.tool) {
     case "read_file":
-      return `読む: ${pick("path")}`;
+      return `Read: ${pick("path")}`;
     case "write_file":
-      return `書く: ${pick("path")}`;
+      return `Write: ${pick("path")}`;
     case "list_files":
-      return `一覧: ${pick("folder") || "プロジェクト"}`;
+      return `List: ${pick("folder") || "project"}`;
     case "nexa_check":
-      return `チェック: ${pick("file_name") || "コード"}`;
+      return `Check: ${pick("file_name") || "code"}`;
     case "nexa_run":
-      return `実行: ${pick("file_name") || "コード"}`;
+      return `Run: ${pick("file_name") || "code"}`;
     case "shell":
-      return `シェル: ${pick("command")}`;
+      return `Shell: ${pick("command")}`;
     default:
       return call.tool;
   }
@@ -793,7 +817,7 @@ function renderExecutedLog(executed: ExecutedTool[]) {
   for (const e of executed) {
     const row = document.createElement("div");
     row.className = "log-row" + (e.blocked ? " blocked" : "");
-    const label = e.approved ? "実行" : "拒否";
+    const label = e.approved ? "Ran" : "Declined";
     row.textContent = `${e.blocked ? "✕" : "✓"} ${e.tool} (${label}): ${e.result.slice(0, 200)}`;
     log.appendChild(row);
   }
@@ -809,21 +833,21 @@ async function handleCopilotReply(reply: CopilotReply) {
     answerEl.textContent = reply.answer;
     copyBtn.disabled = false;
     insertBtn.disabled = false;
-    setStatus("コパイロットが回答しました");
+    setStatus("Copilot answered");
   } else {
-    answerEl.textContent = "コパイロットが操作の許可を求めています。";
+    answerEl.textContent = "The copilot is asking for permission to run operations.";
     showApproval(reply.pending);
-    setStatus("コパイロットの操作を確認してください");
+    setStatus("Review the copilot's requested operations");
   }
 }
 
 function copilotError(e: unknown) {
   copilotAnswer = "";
-  answerEl.textContent = `${String(e)}\n\nモデルが無い場合は pull してください:\nollama pull ${ollamaModel()}`;
+  answerEl.textContent = `${String(e)}\n\nIf the model is missing, pull it:\nollama pull ${ollamaModel()}`;
   copyBtn.disabled = true;
   insertBtn.disabled = true;
-  setCopilotStatus("未接続", "bad");
-  setStatus("コパイロットの回答に失敗しました");
+  setCopilotStatus("Not connected", "bad");
+  setStatus("Copilot failed to answer");
 }
 
 async function askCopilot(question: string) {
@@ -832,7 +856,7 @@ async function askCopilot(question: string) {
   copilotBusy = true;
   askBtn.disabled = true;
   hideApproval();
-  answerEl.textContent = "考え中…";
+  answerEl.textContent = "Thinking…";
   answerEl.classList.add("loading");
   try {
     const reply = await invoke<CopilotReply>("copilot_chat", {
@@ -859,7 +883,7 @@ async function continueCopilot(approved: ToolCall[], denied: ToolCall[]) {
   copilotBusy = true;
   askBtn.disabled = true;
   hideApproval();
-  answerEl.textContent = "実行中…";
+  answerEl.textContent = "Running…";
   answerEl.classList.add("loading");
   try {
     const reply = await invoke<CopilotReply>("copilot_continue", {
@@ -896,9 +920,9 @@ async function copyAnswer() {
   if (!copilotAnswer) return;
   try {
     await navigator.clipboard.writeText(copilotAnswer);
-    setStatus("回答をコピーしました");
+    setStatus("Copied the answer");
   } catch {
-    setStatus("コピーに失敗しました");
+    setStatus("Failed to copy");
   }
 }
 
@@ -911,7 +935,7 @@ function insertAnswer() {
     selection: { anchor: pos + code.length },
   });
   view.focus();
-  setStatus("エディタに挿入しました");
+  setStatus("Inserted into the editor");
 }
 
 function initCopilot() {
@@ -935,11 +959,11 @@ function initCopilot() {
     askCopilot(q);
   });
   ($("btn-explain") as HTMLButtonElement).addEventListener("click", () =>
-    askCopilot("このNEXAプログラムを日本語で説明してください。何をするプログラムか、処理の流れを簡潔に。"),
+    askCopilot("Explain this NEXA program in English. What does it do? Describe the flow briefly."),
   );
   ($("btn-fix") as HTMLButtonElement).addEventListener("click", () =>
     askCopilot(
-      "このNEXAプログラムのバグを見つけてください。バグがあれば修正したコード全体を1つのフェンス付きコードブロックで示し、変更点を日本語で説明してください。バグが無ければ「バグは見つかりませんでした」と答えてください。",
+      "Find the bugs in this NEXA program.If there are any, show the full corrected code in a single fenced code block and explain the changes in English. If there are none, answer 'No bugs found.'.",
     ),
   );
   copyBtn.addEventListener("click", copyAnswer);
@@ -949,7 +973,7 @@ function initCopilot() {
   autoApproveEl.addEventListener("change", () => {
     autoApprove = autoApproveEl.checked;
     localStorage.setItem(AUTO_APPROVE_KEY, autoApprove ? "1" : "0");
-    setStatus(autoApprove ? "コパイロットのコマンド自動許可をオンにしました" : "コパイロットのコマンド自動許可をオフにしました");
+    setStatus(autoApprove ? "Copilot auto-approve turned on" : "Copilot auto-approve turned off");
   });
   ($("btn-approve-run") as HTMLButtonElement).addEventListener("click", () => {
     const { approved, denied } = collectApproval();
@@ -970,7 +994,7 @@ function initCopilot() {
 function updateCursor() {
   const pos = view.state.selection.main.head;
   const line = view.state.doc.lineAt(pos);
-  cursorPosEl.textContent = `${line.number}行 ${pos - line.from + 1}列${dirty ? " ●" : ""}`;
+  cursorPosEl.textContent = `Ln ${line.number}, Col ${pos - line.from + 1}${dirty ? " ●" : ""}`;
 }
 
 function initEditor() {

@@ -3,12 +3,12 @@
 
 Imitates just enough of the Ollama API:
   GET  /api/tags  -> list of models
-  POST /api/chat  -> a canned copilot answer (Japanese, with a fenced NEXA block)
+  POST /api/chat  -> a canned copilot answer (English, with a fenced NEXA block)
 
 Tool-call behaviour (for the copilot tool loop): the mock looks at the last
 user message and at whether a tool-results message is present.
-  - a "tool" role message is present -> final Japanese answer (no tools)
-  - last user message says "書き込んで" (write it) -> a write_file tool call
+  - a "tool" role message is present -> final English answer (no tools)
+  - last user message says "write it" -> a write_file tool call
     for the /tmp/... path named in the message
   - last user message names a /tmp/... path -> a read_file tool call for it
   - otherwise -> the canned answer
@@ -22,7 +22,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 11438
 
-CANNED_ANSWER = """このプログラムはフィボナッチ数列を計算して表示するものです。
+CANNED_ANSWER = """This program computes and prints Fibonacci numbers.
 
 ```nexa
 action fib(n) {
@@ -35,10 +35,10 @@ action fib(n) {
 print(fib(10))
 ```
 
-`fib` は再帰アクションで、`n` が 2 未満なら `n` を返し、それ以外は `fib(n - 1) + fib(n - 2)` を返します。最後の行で `fib(10)` の結果を表示します。
+`fib` is a recursive action: it returns `n` when `n` is below 2, and `fib(n - 1) + fib(n - 2)` otherwise. The last line prints the result of `fib(10)`.
 """
 
-TOOL_FINAL_ANSWER = "ツール実行の結果を確認しました。完了です。"
+TOOL_FINAL_ANSWER = "Checked the tool results. Done."
 
 WRITE_CONTENT = 'print("copilot wrote this")\n'
 
@@ -52,7 +52,7 @@ def tool_reply(messages):
     question = user_msgs[-1] if user_msgs else ""
     m = re.search(r"/tmp/[A-Za-z0-9_.\-/]+", question)
     path = m.group(0) if m else "/tmp/nexa-studio-mock.nexa"
-    if "書き込んで" in question or "write_file" in question:
+    if "write it" in question.lower() or "write_file" in question:
         return json.dumps(
             {"tool_calls": [{"tool": "write_file", "args": {"path": path, "content": WRITE_CONTENT}}]},
             ensure_ascii=False,
