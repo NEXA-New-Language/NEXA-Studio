@@ -1,5 +1,6 @@
 name: UI Screenshots
 
+
 on:
   workflow_dispatch:
   push:
@@ -10,11 +11,13 @@ on:
       - 'index.html'
       - '.github/workflows/screenshots.yml'
 
+
 jobs:
   screenshot:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -22,30 +25,43 @@ jobs:
           node-version: 24
           cache: npm
 
+
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
+
 
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev patchelf xvfb imagemagick
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev patchelf xvfb imagemagick x11-utils
+
 
       - name: Install frontend dependencies
         run: npm ci
 
+
       - name: Build NEXA Studio
         run: npm run tauri build
+
 
       - name: Run and screenshot
         run: |
           xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
-            ./src-tauri/target/release/nexa-studio &
+            ./src-tauri/target/release/nexa-studio > app.log 2>&1 &
             APP_PID=$!
-            sleep 10
+            for i in $(seq 1 30); do
+              sleep 1
+              if xwininfo -root -tree | grep -qi nexa; then break; fi
+            done
+            sleep 3
+            xwininfo -root -tree || true
             import -window root screenshot-main.png
             kill $APP_PID || true
+            echo "--- app.log ---"
+            cat app.log || true
           '
           ls -la screenshot-main.png
+
 
       - name: Upload screenshots
         uses: actions/upload-artifact@v4
