@@ -1,0 +1,52 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Rust / Tauri backend
+src-tauri/target/
+src-tauri/gen/
+src-tauri/WixTools/
+target/
+
+# Frontend
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Tauri
+*.app
+*.dmg
+*.msi
+*.deb
+*.AppImage
+
+# NEXA Studio: user projects and local state
+# (example / test projects live in the repo; real user work stays local)
+.nexa-studio/
+*.nexa-studio-workspace
+
+# Secrets: API keys (NEVER commit these)
+.env
+.env.*
+!.env.example
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor files
+.vscode/*
+!.vscode/extensions.json
+.idea
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*.swp
