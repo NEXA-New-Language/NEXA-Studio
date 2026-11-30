@@ -49,11 +49,13 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
             ./src-tauri/target/release/nexa-studio > app.log 2>&1 &
             APP_PID=$!
-            for i in $(seq 1 30); do
+            for i in $(seq 1 60); do
               sleep 1
-              if xwininfo -root -tree | grep -qi nexa; then break; fi
+              WIN=$(xwininfo -root -tree | grep -i "NEXA Studio" | head -1)
+              echo "wait $i: $WIN"
+              if echo "$WIN" | grep -Eq "[0-9]{3,}x[0-9]{3,}\+"; then break; fi
             done
-            sleep 3
+            sleep 5
             xwininfo -root -tree || true
             import -window root screenshot-main.png
             kill $APP_PID || true
