@@ -1,7 +1,7 @@
 name: UI Screenshots
 
-
 on:
+
   workflow_dispatch:
   push:
     branches: [main]
@@ -30,10 +30,16 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
 
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev patchelf xvfb imagemagick x11-utils
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev librsvg2-dev libayatana-appindicator3-dev libssl-dev xvfb x11-apps imagemagick
 
 
       - name: Install frontend dependencies
@@ -47,20 +53,28 @@ jobs:
       - name: Run and screenshot
         run: |
           xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
-            WEBKIT_DISABLE_COMPOSITING_MODE=1 LIBGL_ALWAYS_SOFTWARE=1 ./src-tauri/target/release/nexa-studio > app.log 2>&1 &
-            APP_PID=$!
-            for i in $(seq 1 60); do
-              sleep 1
-              WIN=$(xwininfo -root -tree | grep -i "NEXA Studio" | head -1)
-              echo "wait $i: $WIN"
-              if echo "$WIN" | grep -Eq "[0-9]{3,}x[0-9]{3,}\+"; then break; fi
-            done
-            sleep 5
-            xwininfo -root -tree || true
+          WEBKIT_DISABLE_COMPOSITING_MODE=1 LIBGL_ALWAYS_SOFTWARE=1 ./src-tauri/target/release/nexa-studio > app.log 2>&1 &
+          APP_PID=$!
+          for i in $(seq 1 60); do
+            sleep 1
+            WIN=$(xwininfo -root -tree | grep -i "NEXA Studio" | head -1)
+            echo "wait $i: $WIN"
+            if echo "$WIN" | grep -Eq "[0-9]{3,}x[0-9]{3,}\+"; then break; fi
+          done
+          sleep 5
+          xwininfo -root -tree || true
+          SHOT_OK=0
+          for attempt in 1 2 3 4 5 6; do
+            sleep 10
             import -window root screenshot-main.png
-            kill $APP_PID || true
-            echo "--- app.log ---"
-            cat app.log || true
+            COLORS=$(identify -format "%k" screenshot-main.png 2>/dev/null || echo 0)
+            echo "attempt $attempt: unique colors = $COLORS"
+            if [ "$COLORS" -gt 100 ]; then SHOT_OK=1; break; fi
+          done
+          if [ "$SHOT_OK" -eq 0 ]; then echo "WARNING: screenshot stayed black after 6 attempts"; fi
+          kill $APP_PID || true
+          echo "--- app.log ---"
+          cat app.log || true
           '
           ls -la screenshot-main.png
 
