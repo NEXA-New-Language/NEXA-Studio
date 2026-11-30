@@ -47,7 +47,7 @@ jobs:
       - name: Run and screenshot
         run: |
           xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
-            ./src-tauri/target/release/nexa-studio > app.log 2>&1 &
+            WEBKIT_DISABLE_COMPOSITING_MODE=1 LIBGL_ALWAYS_SOFTWARE=1 ./src-tauri/target/release/nexa-studio > app.log 2>&1 &
             APP_PID=$!
             for i in $(seq 1 60); do
               sleep 1
