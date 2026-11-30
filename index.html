@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="stylesheet" href="/src/styles.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NEXA Studio</title>
+    <script type="module" src="/src/main.ts" defer></script>
+  </head>
+
+  <body>
+    <header id="topbar">
+      <span class="logo">NEXA Studio</span>
+      <span id="file-name" class="file-name">untitled.nexa</span>
+      <div class="top-actions">
+        <button id="btn-new" type="button">新規</button>
+        <button id="btn-open" type="button">開く</button>
+        <button id="btn-save" type="button">保存</button>
+        <button id="btn-check" type="button">チェック</button>
+        <button id="btn-run" type="button" class="primary">▶ 実行</button>
+      </div>
+    </header>
+
+    <div id="workspace">
+      <aside id="sidebar">
+        <section>
+          <div class="side-head">
+            <span>ファイル</span>
+            <button id="btn-folder" type="button">フォルダを開く</button>
+          </div>
+          <div id="file-list" class="side-list">フォルダを開くと、.nexa ファイルが一覧に出ます。</div>
+        </section>
+        <section>
+          <div class="side-head"><span>サンプル</span></div>
+          <div id="samples-list" class="side-list"></div>
+        </section>
+      </aside>
+
+      <main id="main">
+        <div id="editor"></div>
+        <div id="panel">
+          <div class="panel-tabs">
+            <span id="tab-output" class="tab active">出力</span>
+            <span id="tab-problems" class="tab">問題 <span id="problems-badge" class="badge"></span></span>
+          </div>
+          <pre id="output" class="panel-body active">実行すると、ここに出力が表示されます。Ctrl+Enter でも実行できます。</pre>
+          <div id="problems" class="panel-body">問題はありません。</div>
+        </div>
+      </main>
+    </div>
+
+    <footer id="statusbar">
+      <span id="status-text">準備完了</span>
+    </footer>
+  </body>
+</html>
