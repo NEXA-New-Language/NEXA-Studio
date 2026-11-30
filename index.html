@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja">
+<html lang="ja" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <link rel="stylesheet" href="/src/styles.css" />
@@ -11,24 +11,58 @@
   <body>
     <header id="topbar">
       <span class="logo">NEXA Studio</span>
+      <button id="btn-home" type="button" title="スタート画面に戻る">ホーム</button>
       <span id="file-name" class="file-name">untitled.nexa</span>
       <div class="top-actions">
-        <button id="btn-new" type="button">新規</button>
-        <button id="btn-open" type="button">開く</button>
-        <button id="btn-save" type="button">保存</button>
-        <button id="btn-check" type="button">チェック</button>
-        <button id="btn-run" type="button" class="primary">▶ 実行</button>
+        <div class="btn-group" role="group" aria-label="ファイル">
+          <button id="btn-new" type="button" title="新規ファイル">＋ 新規</button>
+          <button id="btn-open" type="button" title="ファイルを開く">開く</button>
+          <button id="btn-save" type="button" title="保存 (Ctrl+S)">保存</button>
+        </div>
+        <div class="toolbar-sep"></div>
+        <div class="btn-group" role="group" aria-label="ビルド">
+          <button id="btn-check" type="button" title="チェック">チェック</button>
+          <button id="btn-run" type="button" class="primary" title="実行 (Ctrl+Enter)">▶ 実行</button>
+        </div>
+        <div class="toolbar-sep"></div>
+        <button id="btn-theme" type="button" title="ライト/ダークテーマを切り替える">◐ ダーク</button>
+        <button id="btn-copilot" type="button" title="AIコパイロットを開く">✦ コパイロット</button>
       </div>
     </header>
 
-    <div id="workspace">
+    <div id="start-screen">
+      <div class="start-inner">
+        <div class="start-hero">
+          <div class="start-logo">NEXA Studio</div>
+          <div class="start-tagline">NEXA言語の統合開発環境</div>
+          <div class="start-actions">
+            <button id="btn-start-new" type="button" class="primary">＋ 新規プロジェクト</button>
+            <button id="btn-start-open" type="button">フォルダを開く</button>
+          </div>
+          <div class="start-cli" id="start-cli">CLI: 確認中…</div>
+        </div>
+        <div class="start-columns">
+          <section class="start-section">
+            <h2>最近のプロジェクト</h2>
+            <div id="recent-list" class="start-list"></div>
+          </section>
+          <section class="start-section">
+            <h2>サンプル</h2>
+            <div id="start-samples" class="start-list"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <div id="workspace" hidden>
       <aside id="sidebar">
         <section>
           <div class="side-head">
             <span>ファイル</span>
             <button id="btn-folder" type="button">フォルダを開く</button>
           </div>
-          <div id="file-list" class="side-list">フォルダを開くと、.nexa ファイルが一覧に出ます。</div>
+          <button id="btn-new-project" type="button" class="side-action">＋ 新規プロジェクト</button>
+          <div id="file-tree" class="side-list">フォルダを開くと、.nexa ファイルがツリーに出ます。</div>
         </section>
         <section>
           <div class="side-head"><span>サンプル</span></div>
@@ -36,8 +70,11 @@
         </section>
       </aside>
 
+      <div id="split-v" class="splitter-v" title="ドラッグで幅を変える"></div>
+
       <main id="main">
         <div id="editor"></div>
+        <div id="split-h" class="splitter-h" title="ドラッグで高さを変える"></div>
         <div id="panel">
           <div class="panel-tabs">
             <span id="tab-output" class="tab active">出力</span>
@@ -47,10 +84,60 @@
           <div id="problems" class="panel-body">問題はありません。</div>
         </div>
       </main>
+
+      <div id="split-copilot" class="splitter-v" title="ドラッグで幅を変える" hidden></div>
+
+      <aside id="copilot" hidden>
+        <div class="copilot-head">
+          <span class="copilot-title">✦ AIコパイロット</span>
+          <span id="copilot-status" class="copilot-status">未接続</span>
+          <button id="btn-copilot-close" type="button" title="閉じる">✕</button>
+        </div>
+        <div class="copilot-settings">
+          <label class="field">
+            <span>Ollama URL</span>
+            <input id="ollama-url" type="text" value="http://localhost:11434" />
+          </label>
+          <label class="field">
+            <span>モデル</span>
+            <input id="ollama-model" type="text" value="qwen2.5-coder:7b" />
+          </label>
+          <button id="btn-ollama-check" type="button">接続確認</button>
+          <label class="auto-approve">
+            <input id="copilot-auto-approve" type="checkbox" />
+            <span>コマンドを自動で許可する</span>
+          </label>
+          <p class="hint">オフの場合、コパイロットがファイル操作やコマンドを実行する前に確認を求めます。</p>
+        </div>
+        <div class="copilot-quick">
+          <button id="btn-explain" type="button">コードを説明</button>
+          <button id="btn-fix" type="button">バグを直す</button>
+        </div>
+        <div class="copilot-ask">
+          <textarea id="copilot-question" rows="3" placeholder="コードについて質問する…"></textarea>
+          <button id="btn-ask" type="button" class="primary">質問する</button>
+        </div>
+        <div id="copilot-approval" class="copilot-approval" hidden>
+          <div class="approval-title">コパイロットが次の操作をしようとしています</div>
+          <div id="approval-list"></div>
+          <div class="approval-actions">
+            <button id="btn-approve-run" type="button" class="primary">選択したものを実行</button>
+            <button id="btn-approve-deny" type="button">すべて拒否</button>
+          </div>
+        </div>
+        <div id="copilot-answer" class="copilot-answer">Ollama に接続して質問すると、ここに回答が出ます。ローカルモデルなのでコードは外に出ません。</div>
+        <div id="copilot-log" class="copilot-log"></div>
+        <div class="copilot-actions">
+          <button id="btn-copy-answer" type="button" disabled>コピー</button>
+          <button id="btn-insert-answer" type="button" disabled>エディタに挿入</button>
+        </div>
+      </aside>
     </div>
 
     <footer id="statusbar">
       <span id="status-text">準備完了</span>
+      <span id="cli-status" class="cli-status" title="nexa CLI の状態">CLI 確認中…</span>
+      <span id="cursor-pos"></span>
     </footer>
   </body>
 </html>
