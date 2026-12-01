@@ -105,12 +105,12 @@ const ICON_FILE =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>';
 
 // ---------------------------------------------------------------------------
-// Theme (light default, Xcode-like; dark mirrors the v1 palette)
+// Theme (dark default, Xcode-like; light is available via the toggle)
 // ---------------------------------------------------------------------------
 
 const THEME_KEY = "nexa-studio-theme";
 let currentTheme: "light" | "dark" =
-  (localStorage.getItem(THEME_KEY) as "light" | "dark" | null) || "light";
+  (localStorage.getItem(THEME_KEY) as "light" | "dark" | null) || "dark";
 
 function applyTheme(theme: "light" | "dark") {
   currentTheme = theme;
@@ -348,21 +348,35 @@ function renderRecentList() {
   if (recents.length === 0) {
     const empty = document.createElement("div");
     empty.className = "empty";
-    empty.textContent = "No recent projects yet.";
+    const title = document.createElement("div");
+    title.className = "empty-title";
+    title.textContent = "No Recent Projects";
+    const sub = document.createElement("div");
+    sub.className = "empty-sub";
+    sub.textContent = "Projects you open will show up here.";
+    empty.appendChild(title);
+    empty.appendChild(sub);
     listEl.appendChild(empty);
     return;
   }
   for (const path of recents) {
     const row = document.createElement("div");
     row.className = "start-row";
+    const icon = document.createElement("span");
+    icon.className = "row-icon";
+    icon.innerHTML = ICON_FOLDER;
+    const text = document.createElement("div");
+    text.className = "row-text";
     const name = document.createElement("span");
     name.className = "name";
     name.textContent = projectDisplayName(path);
     const sub = document.createElement("span");
     sub.className = "sub";
     sub.textContent = path;
-    row.appendChild(name);
-    row.appendChild(sub);
+    text.appendChild(name);
+    text.appendChild(sub);
+    row.appendChild(icon);
+    row.appendChild(text);
     row.addEventListener("click", () => openProjectFolder(path));
     listEl.appendChild(row);
   }
@@ -374,14 +388,21 @@ function renderStartSamples() {
   for (const sample of SAMPLES) {
     const row = document.createElement("div");
     row.className = "start-row";
+    const icon = document.createElement("span");
+    icon.className = "row-icon";
+    icon.innerHTML = ICON_FILE;
+    const text = document.createElement("div");
+    text.className = "row-text";
     const name = document.createElement("span");
     name.className = "name";
     name.textContent = sample.name;
     const sub = document.createElement("span");
     sub.className = "sub";
     sub.textContent = sample.file;
-    row.appendChild(name);
-    row.appendChild(sub);
+    text.appendChild(name);
+    text.appendChild(sub);
+    row.appendChild(icon);
+    row.appendChild(text);
     row.addEventListener("click", () => openSample(sample));
     listEl.appendChild(row);
   }

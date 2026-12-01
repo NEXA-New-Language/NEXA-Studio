@@ -1,5 +1,5 @@
-/* NEXA Studio v3 — Xcode-inspired UI, English-first.
-   Light theme is the default. One accent per theme (#007aff light,
+/* NEXA Studio v4 — Xcode-inspired UI, English-first.
+   Dark theme is the default. One accent per theme (#007aff light,
    #0a84ff dark), used sparingly. Spacing is on an 8px scale,
    dividers are 1px, buttons have a 6px radius. */
 
@@ -36,28 +36,28 @@ html[data-theme="light"] {
 }
 
 html[data-theme="dark"] {
-  --bg: #1e1e1e;
-  --bg-elevated: #252526;
-  --bg-sidebar: #252526;
-  --bg-panel: #1e1e1e;
-  --bg-status: #252526;
-  --status-text: #9a9a9a;
-  --border: #333333;
-  --border-strong: #444444;
-  --text: #d4d4d4;
-  --text-secondary: #aaaaaa;
-  --text-muted: #888888;
+  --bg: #0c0c0e;
+  --bg-elevated: #17171a;
+  --bg-sidebar: #121214;
+  --bg-panel: #0c0c0e;
+  --bg-status: #17171a;
+  --status-text: #8e8e93;
+  --border: #26262b;
+  --border-strong: #34343a;
+  --text: #e5e5e7;
+  --text-secondary: #a1a1a6;
+  --text-muted: #6e6e73;
   --accent: #0a84ff;
   --accent-hover: #409cff;
   --accent-soft: #12293d;
-  --btn-bg: #3a3d41;
-  --btn-hover: #4a4d51;
-  --btn-active: #55585c;
+  --btn-bg: #2c2c2e;
+  --btn-hover: #3a3a3c;
+  --btn-active: #48484a;
   --selection: #264f78;
-  --row-hover: #2d2d2d;
-  --row-active: #37373d;
-  --editor-bg: #1e1e1e;
-  --input-bg: #2d2d2d;
+  --row-hover: #1f1f22;
+  --row-active: #1d2f45;
+  --editor-bg: #131316;
+  --input-bg: #1e1e20;
   --error: #f48771;
   --warning: #e5c07b;
   --badge-bg: #c00;
@@ -567,7 +567,9 @@ button.primary:hover:not(:disabled) {
   white-space: nowrap;
 }
 
-/* Start screen (Xcode welcome window style) */
+/* Start screen (Xcode welcome window style, dark splash).
+   The welcome screen is always dark so the black NEXA logo blends in;
+   the rest of the app follows the selected theme. */
 #workspace[hidden],
 #start-screen[hidden] {
   display: none;
@@ -577,60 +579,135 @@ button.primary:hover:not(:disabled) {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  background: var(--bg);
+  background: #0a0a0c;
+  color: #f5f5f7;
 }
 
 .start-inner {
-  max-width: 880px;
+  max-width: 960px;
   margin: 0 auto;
-  padding: 64px 32px 40px;
+  padding: 48px 40px 32px;
+  display: grid;
+  grid-template-columns: 1.25fr 0.75fr;
+  gap: 56px;
 }
 
 .start-hero {
-  text-align: center;
-  padding: 16px 0 40px;
+  padding: 8px 0 32px;
 }
 
-.start-logo {
-  font-size: 34px;
+.start-logo-img {
+  display: block;
+  width: 100%;
+  max-width: 520px;
+  border-radius: 12px;
+  background: #000;
+}
+
+.start-title {
+  margin-top: 24px;
+  font-size: 28px;
   font-weight: 700;
-  color: var(--accent);
   letter-spacing: -0.01em;
+  color: #f5f5f7;
 }
 
 .start-tagline {
-  color: var(--text-secondary);
-  margin-top: 10px;
-  font-size: 15px;
+  margin-top: 6px;
+  font-size: 14px;
+  color: #a1a1a6;
+}
+
+.start-version {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #6e6e73;
 }
 
 .start-actions {
   display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 32px;
+}
+
+.start-action {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.start-action:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.action-icon {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: rgba(10, 132, 255, 0.16);
+  color: #0a84ff;
+  display: flex;
+  align-items: center;
   justify-content: center;
-  gap: 8px;
-  margin-top: 32px;
+}
+
+.action-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.action-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-top: 1px;
+}
+
+.action-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #f5f5f7;
+}
+
+.action-desc {
+  font-size: 12px;
+  color: #8e8e93;
 }
 
 .start-cli {
-  margin-top: 20px;
+  margin-top: 24px;
   font-size: 12px;
-  color: var(--text-muted);
+  color: #6e6e73;
+  cursor: pointer;
 }
 
-.start-columns {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 40px;
-  margin-top: 24px;
+.start-cli:hover {
+  color: #a1a1a6;
+}
+
+.start-side {
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  padding-left: 32px;
+  padding-top: 8px;
 }
 
 .start-section h2 {
   font-size: 11px;
   font-weight: 600;
-  color: var(--text-muted);
+  color: #8e8e93;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   padding-bottom: 8px;
   margin: 0 0 8px;
 }
@@ -640,26 +717,58 @@ button.primary:hover:not(:disabled) {
 }
 
 .start-list .empty {
-  color: var(--text-muted);
-  font-size: 13px;
-  padding: 4px 8px;
+  padding: 32px 8px;
+  text-align: center;
+}
+
+.start-list .empty-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #a1a1a6;
+}
+
+.start-list .empty-sub {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #6e6e73;
 }
 
 .start-row {
-  padding: 6px 8px;
-  border-radius: var(--radius);
+  padding: 8px;
+  border-radius: 8px;
   cursor: pointer;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: flex-start;
+  gap: 10px;
 }
 
 .start-row:hover {
-  background: var(--row-hover);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.start-row .row-icon {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  color: #8e8e93;
+  display: inline-flex;
+}
+
+.start-row .row-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.start-row .row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .start-row .name {
-  color: var(--text);
+  color: #e5e5e7;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -667,7 +776,7 @@ button.primary:hover:not(:disabled) {
 }
 
 .start-row .sub {
-  color: var(--text-muted);
+  color: #8e8e93;
   font-size: 12px;
   white-space: nowrap;
   overflow: hidden;

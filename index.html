@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <link rel="stylesheet" href="/src/styles.css" />
@@ -32,23 +32,27 @@
 
     <div id="start-screen">
       <div class="start-inner">
-        <div class="start-hero">
-          <div class="start-logo">NEXA Studio</div>
-          <div class="start-tagline">The IDE for the NEXA language</div>
-          <div class="start-actions">
-            <button id="btn-start-new" type="button" class="primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg><span>New Project</span></button>
-            <button id="btn-start-open" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Open Folder</span></button>
+        <div class="start-main">
+          <div class="start-hero">
+            <img src="/src/assets/nexa-logo.png" class="start-logo-img" alt="NEXA — Code Beyond" />
+            <div class="start-title">NEXA Studio</div>
+            <div class="start-tagline">The IDE for the NEXA language</div>
+            <div class="start-version">Version 0.1.0</div>
           </div>
-          <div class="start-cli" id="start-cli">CLI: Checking…</div>
-        </div>
-        <div class="start-columns">
-          <section class="start-section">
-            <h2>Recent Projects</h2>
-            <div id="recent-list" class="start-list"></div>
-          </section>
+          <div class="start-actions">
+            <button id="btn-start-new" type="button" class="start-action"><span class="action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span><span class="action-text"><span class="action-title">Create a New Project</span><span class="action-desc">Start a new NEXA project from a template.</span></span></button>
+            <button id="btn-start-open" type="button" class="start-action"><span class="action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span><span class="action-text"><span class="action-title">Open a Project or Folder</span><span class="action-desc">Open an existing project folder.</span></span></button>
+          </div>
           <section class="start-section">
             <h2>Samples</h2>
             <div id="start-samples" class="start-list"></div>
+          </section>
+          <div class="start-cli" id="start-cli">CLI: Checking…</div>
+        </div>
+        <div class="start-side">
+          <section class="start-section">
+            <h2>Recent Projects</h2>
+            <div id="recent-list" class="start-list"></div>
           </section>
         </div>
       </div>

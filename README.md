@@ -7,9 +7,9 @@ The IDE for [NEXA](https://github.com/NEXA-New-Language/nexa) — write, check, 
 - **Editor** — NEXA syntax highlighting (CodeMirror 6), line numbers, 4-space indent, undo/redo.
 - **Run** — compiles the program with the real NEXA compiler and runs it; output appears in the Output pane. A runaway program is stopped after 10 seconds. UI programs launch their window.
 - **Check** — parse, semantic analysis, and lint; errors and warnings appear in the Problems pane with line and column. Click a problem to jump to it.
-- **Start screen** — on launch, a welcome screen shows recent projects (up to 10, remembered locally), a new-project button, an open-folder button, and quick links to the built-in samples. The Home button in the toolbar returns to it.
+- **Start screen** — on launch, a dark Xcode-style welcome screen with the NEXA logo, actions (new project, open folder), recent projects (up to 10, remembered locally), and quick links to the built-in samples. The Home button in the toolbar returns to it.
 - **Files** — New / Open / Save (Ctrl+S), folder tree for `.nexa` files (expand/collapse), built-in samples.
-- **Xcode-style UI** — clean toolbar with grouped actions and icons, resizable sidebar / output panels (drag the splitters), light and dark themes (toolbar toggle, light by default). The UI is in English; a language toggle is a possible future addition.
+- **Xcode-style UI** — clean toolbar with grouped actions and icons, resizable sidebar / output panels (drag the splitters), light and dark themes (toolbar toggle, dark by default). The UI is in English; a language toggle is a possible future addition.
 - **AI Copilot** — ask a local Ollama model about the code in the editor (right panel). Quick actions: explain the code, find and fix bugs. Answers can be copied or inserted into the editor. The model runs on your machine, so code never leaves it. The copilot can also *do* things: read/write files, list project files, run `nexa check` / `nexa run`, and run shell commands — each action asks for your approval first (see below).
 - **nexa CLI integration** — Studio detects the `nexa` CLI, shows its version in the status bar, installs it on one click when missing, and uses it for `nexa new` and `nexa run` when available (falling back to the embedded compiler otherwise).
 - **Shortcuts** — Ctrl/Cmd+S saves, Ctrl/Cmd+Enter runs.
@@ -52,11 +52,11 @@ One limitation: when a run goes through the CLI, its diagnostics are plain text,
 
 ## Start screen
 
-On launch Studio shows a welcome screen instead of jumping straight into the editor:
+On launch Studio shows a dark welcome screen (Xcode-style) instead of jumping straight into the editor:
 
-- **Recent projects** — folders you opened or created, most recent first (up to 10, stored in localStorage). Click one to open it.
-- **New Project** — create a project (via the CLI when available, otherwise locally) and open it.
-- **Open Folder** — open an existing project folder.
+- **NEXA logo** — the glowing NEXA "Code Beyond" logo as the hero.
+- **Actions** — Create a New Project and Open a Project or Folder, each with an icon and a one-line description.
+- **Recent projects** — folders you opened or created, most recent first (up to 10, stored in localStorage). Click one to open it. When there are none yet, the pane says so plainly.
 - **Samples** — open one of the five built-in samples (Hello, World / Fibonacci / Arrays & Loops / Structs / Counter (UI)) straight into the editor.
 
 The Home button in the toolbar returns to the start screen at any time.
