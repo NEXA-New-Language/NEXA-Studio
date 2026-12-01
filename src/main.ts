@@ -80,10 +80,45 @@ const fileTreeEl = $("file-tree");
 const samplesEl = $("samples-list");
 const sidebarEl = $("sidebar");
 const panelEl = $("panel");
-const startScreenEl = $("start-screen");
-const workspaceEl = $("workspace");
 const copilotEl = $("copilot");
 const splitCopilotEl = $("split-copilot");
+
+// ---------------------------------------------------------------------------
+// Two windows, one bundle (Xcode-style)
+// ---------------------------------------------------------------------------
+// The welcome window ("welcome" label) shows ONLY the start screen; the
+// editor window ("main" label) shows ONLY the editor. The label is also
+// stamped as a class on <html> before first paint by the inline script in
+// index.html, so CSS enforces the split with no flash.
+const IS_WELCOME = document.documentElement.classList.contains("window-welcome");
+
+// Cross-window messages (welcome -> editor) via localStorage: both windows
+// share one origin, so a `storage` event fires in the editor window when
+// the welcome window writes. No Tauri event permissions needed.
+const OPEN_MSG_KEY = "nexa-studio-open";
+
+interface OpenMessage {
+  kind: "folder" | "sample" | "project";
+  path?: string;
+  folder?: string;
+  file?: string;
+  index?: number;
+  ts: number;
+}
+
+function sendToEditor(msg: Omit<OpenMessage, "ts">) {
+  localStorage.setItem(OPEN_MSG_KEY, JSON.stringify({ ...msg, ts: Date.now() }));
+}
+
+// Window switching is done by the Rust backend (no JS window permissions
+// needed): show one window, hide the other.
+async function switchToEditor() {
+  await invoke("switch_to_editor");
+}
+
+async function switchToWelcome() {
+  await invoke("switch_to_welcome");
+}
 
 let view: EditorView;
 let currentPath: string | null = null;
@@ -377,7 +412,7 @@ function renderRecentList() {
     text.appendChild(sub);
     row.appendChild(icon);
     row.appendChild(text);
-    row.addEventListener("click", () => openProjectFolder(path));
+    row.addEventListener("click", () => openFolderPath(path));
     listEl.appendChild(row);
   }
 }
@@ -408,30 +443,42 @@ function renderStartSamples() {
   }
 }
 
+// The welcome window shows the start screen; the editor window shows the
+// workspace. Both are already enforced by CSS (window-welcome / window-main
+// classes), so this only refreshes the lists.
 function showStartScreen() {
-  startScreenEl.hidden = false;
-  workspaceEl.hidden = true;
   renderRecentList();
   renderStartSamples();
 }
 
-function showEditor() {
-  startScreenEl.hidden = true;
-  workspaceEl.hidden = false;
+async function goHome() {
+  // Back to the welcome window (Xcode-style: the project window closes back
+  // to the welcome window).
+  await switchToWelcome();
+}
+
+// Open a folder from the welcome window: hand it to the editor window.
+async function openFolderPath(path: string) {
+  if (IS_WELCOME) {
+    recordRecentProject(path);
+    await switchToEditor();
+    sendToEditor({ kind: "folder", path });
+  } else {
+    await openProjectFolder(path);
+  }
 }
 
 async function openProjectFolder(path: string) {
   currentFolder = path;
   await refreshFileList();
   recordRecentProject(path);
-  showEditor();
   setStatus(path);
 }
 
 async function openFolder() {
   const selected = await openDialog({ directory: true });
   if (typeof selected !== "string") return;
-  await openProjectFolder(selected);
+  await openFolderPath(selected);
 }
 
 // ---------------------------------------------------------------------------
@@ -471,8 +518,15 @@ async function createNewProject() {
         parent,
       });
     }
-    await openProjectFolder(project);
-    await loadFile(`${project.replace(/[/\\]$/, "")}/main.nexa`);
+    const mainFile = `${project.replace(/[/\\]$/, "")}/main.nexa`;
+    if (IS_WELCOME) {
+      recordRecentProject(project);
+      await switchToEditor();
+      sendToEditor({ kind: "project", folder: project, file: mainFile });
+    } else {
+      await openProjectFolder(project);
+      await loadFile(mainFile);
+    }
     setStatus(`Created project: ${project}`);
   } catch (e) {
     showOutput(`Could not create the project: ${String(e)}`);
@@ -603,12 +657,18 @@ async function refreshFileList() {
 }
 
 function openSample(s: (typeof SAMPLES)[number]) {
+  if (IS_WELCOME) {
+    // Hand the sample to the editor window (switch first so the window is
+    // visible before any confirm dialog can appear).
+    const index = SAMPLES.indexOf(s);
+    void switchToEditor().then(() => sendToEditor({ kind: "sample", index }));
+    return;
+  }
   if (dirty && !confirm("You have unsaved changes. Discard them?")) return;
   currentPath = null;
   setEditorCode(s.code);
   setStatus(`Sample: ${s.name}`);
   if (currentFolder) refreshFileList();
-  showEditor();
 }
 
 function buildSamples() {
@@ -1009,6 +1069,47 @@ function initCopilot() {
 }
 
 // ---------------------------------------------------------------------------
+// Cross-window messages + screenshot hook (editor window only)
+// ---------------------------------------------------------------------------
+
+function initCrossWindow() {
+  if (IS_WELCOME) return;
+  window.addEventListener("storage", (e) => {
+    if (e.key !== OPEN_MSG_KEY || !e.newValue) return;
+    let msg: OpenMessage;
+    try {
+      msg = JSON.parse(e.newValue) as OpenMessage;
+    } catch {
+      return;
+    }
+    if (msg.kind === "folder" && msg.path) {
+      void openProjectFolder(msg.path);
+    } else if (msg.kind === "sample" && typeof msg.index === "number") {
+      const sample = SAMPLES[msg.index];
+      if (sample) openSample(sample);
+    } else if (msg.kind === "project" && msg.folder && msg.file) {
+      const file = msg.file;
+      void openProjectFolder(msg.folder).then(() => loadFile(file));
+    }
+  });
+}
+
+// Dev-only screenshot hook: launching with NEXA_STUDIO_SCREENSHOT=editor
+// opens the Fibonacci sample in the editor window and skips the welcome
+// window, so the CI workflow can capture both screens deterministically.
+async function initScreenshotHook() {
+  let mode = "welcome";
+  try {
+    mode = await invoke<string>("get_launch_mode");
+  } catch {
+    mode = "welcome";
+  }
+  if (mode !== "editor") return;
+  if (!IS_WELCOME) setStatus("Sample: Fibonacci");
+  await switchToEditor();
+}
+
+// ---------------------------------------------------------------------------
 // Editor init
 // ---------------------------------------------------------------------------
 
@@ -1046,12 +1147,29 @@ function initEditor() {
 
 window.addEventListener("DOMContentLoaded", () => {
   applyTheme(currentTheme);
+  checkCli();
+
+  if (IS_WELCOME) {
+    // Welcome window: start screen only (no toolbar, no editor, no panels).
+    showStartScreen();
+    ($("btn-start-new") as HTMLButtonElement).addEventListener("click", createNewProject);
+    ($("btn-start-open") as HTMLButtonElement).addEventListener("click", openFolder);
+    ($("start-cli") as HTMLElement).addEventListener("click", installCli);
+    // Re-render when the window is shown again (e.g. after going Home from
+    // the editor): recent projects may have changed since launch.
+    window.addEventListener("focus", () => showStartScreen());
+    void initScreenshotHook();
+    return;
+  }
+
+  // Editor window: toolbar, folder tree, editor, panels, copilot.
   restoreSizes();
   initEditor();
   buildSamples();
   setFileName();
   initSplitters();
   initCopilot();
+  initCrossWindow();
 
   ($("btn-new") as HTMLButtonElement).addEventListener("click", newFile);
   ($("btn-open") as HTMLButtonElement).addEventListener("click", openFile);
@@ -1060,14 +1178,9 @@ window.addEventListener("DOMContentLoaded", () => {
   ($("btn-check") as HTMLButtonElement).addEventListener("click", checkCode);
   ($("btn-folder") as HTMLButtonElement).addEventListener("click", openFolder);
   ($("btn-theme") as HTMLButtonElement).addEventListener("click", toggleTheme);
-  ($("btn-home") as HTMLButtonElement).addEventListener("click", showStartScreen);
+  ($("btn-home") as HTMLButtonElement).addEventListener("click", goHome);
   ($("btn-new-project") as HTMLButtonElement).addEventListener("click", createNewProject);
-  ($("btn-start-new") as HTMLButtonElement).addEventListener("click", createNewProject);
-  ($("btn-start-open") as HTMLButtonElement).addEventListener("click", openFolder);
   ($("cli-status") as HTMLElement).addEventListener("click", installCli);
-  ($("start-cli") as HTMLElement).addEventListener("click", installCli);
-  checkCli();
-  showStartScreen();
   ($("tab-output") as HTMLElement).addEventListener("click", () => showTab("output"));
   ($("tab-problems") as HTMLElement).addEventListener("click", () => showTab("problems"));
 
@@ -1081,4 +1194,6 @@ window.addEventListener("DOMContentLoaded", () => {
       runCode();
     }
   });
+
+  void initScreenshotHook();
 });

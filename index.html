@@ -5,6 +5,22 @@
     <link rel="stylesheet" href="/src/styles.css" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>NEXA Studio</title>
+    <script>
+      // Two windows, one bundle: the welcome window shows only the start
+      // screen and the editor window shows only the editor. The window label
+      // is available synchronously (Tauri injects it before page scripts),
+      // so the class is set before first paint and nothing flashes.
+      try {
+        var _label =
+          window.__TAURI_INTERNALS__ &&
+          window.__TAURI_INTERNALS__.metadata.currentWindow.label;
+        document.documentElement.classList.add(
+          _label === "welcome" ? "window-welcome" : "window-main",
+        );
+      } catch (e) {
+        document.documentElement.classList.add("window-main");
+      }
+    </script>
     <script type="module" src="/src/main.ts" defer></script>
   </head>
 

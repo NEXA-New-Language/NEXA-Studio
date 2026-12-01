@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
+use tauri::Manager;
 
 /// Seconds before a running program is killed (CLI programs only).
 const RUN_TIMEOUT_SECS: u64 = 10;
@@ -1474,11 +1475,71 @@ fn create_nexa_project(name: String, parent: String) -> Result<String, String> {
     create_nexa_project_impl(&name, &parent, None)
 }
 
+// Two windows (Xcode-style): "welcome" shows only the start screen, "main"
+// shows only the editor. The frontend asks the backend to switch, so no JS
+// window permissions are needed.
+
+/// Launch mode for the dev-only screenshot hook: with
+/// `NEXA_STUDIO_SCREENSHOT=editor` the app opens the Fibonacci sample in
+/// the editor window on launch and skips the welcome window.
+#[tauri::command]
+fn get_launch_mode() -> String {
+    match std::env::var("NEXA_STUDIO_SCREENSHOT").as_deref() {
+        Ok("editor") => "editor".to_string(),
+        _ => "welcome".to_string(),
+    }
+}
+
+#[tauri::command]
+fn switch_to_editor(app: tauri::AppHandle) {
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.show();
+        let _ = main.set_focus();
+    }
+    if let Some(welcome) = app.get_webview_window("welcome") {
+        let _ = welcome.hide();
+    }
+}
+
+#[tauri::command]
+fn switch_to_welcome(app: tauri::AppHandle) {
+    if let Some(welcome) = app.get_webview_window("welcome") {
+        let _ = welcome.show();
+        let _ = welcome.set_focus();
+    }
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.hide();
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                match window.label() {
+                    // Closing the editor returns to the welcome window
+                    // instead of leaving the app with no visible window.
+                    "main" => {
+                        api.prevent_close();
+                        if let Some(welcome) = window.app_handle().get_webview_window("welcome")
+                        {
+                            let _ = welcome.show();
+                            let _ = welcome.set_focus();
+                        }
+                        let _ = window.hide();
+                    }
+                    // Closing the welcome window quits the app: the editor
+                    // window is hidden, so no window would be left.
+                    "welcome" => {
+                        window.app_handle().exit(0);
+                    }
+                    _ => {}
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             check_nexa,
             run_nexa,
@@ -1493,7 +1554,10 @@ pub fn run() {
             check_nexa_cli,
             install_nexa_cli,
             create_nexa_project,
-            create_nexa_project_fallback
+            create_nexa_project_fallback,
+            get_launch_mode,
+            switch_to_editor,
+            switch_to_welcome
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -1511,6 +1575,27 @@ mod tests {
         let r = check_nexa("fib.nexa".to_string(), FIB.to_string());
         assert!(r.ok, "fib should check clean: {:?}", r.diagnostics);
         assert!(r.diagnostics.is_empty());
+    }
+
+    #[test]
+    fn launch_mode() {
+        // One test (not two) so no other test can race on the env var.
+        // (Rust 1.100 made set_var/remove_var unsafe.)
+        unsafe {
+            std::env::remove_var("NEXA_STUDIO_SCREENSHOT");
+        }
+        assert_eq!(get_launch_mode(), "welcome");
+        unsafe {
+            std::env::set_var("NEXA_STUDIO_SCREENSHOT", "editor");
+        }
+        assert_eq!(get_launch_mode(), "editor");
+        unsafe {
+            std::env::set_var("NEXA_STUDIO_SCREENSHOT", "bogus");
+        }
+        assert_eq!(get_launch_mode(), "welcome");
+        unsafe {
+            std::env::remove_var("NEXA_STUDIO_SCREENSHOT");
+        }
     }
 
     #[test]

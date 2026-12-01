@@ -873,3 +873,37 @@ button.primary:hover:not(:disabled) {
 .cli-status:hover {
   text-decoration: underline;
 }
+
+/* Two windows, one bundle (the class is set before first paint by the
+   inline script in index.html, from the Tauri window label):
+   - the welcome window shows ONLY the start screen — no toolbar, no editor,
+     no output/terminal panel;
+   - the editor window shows ONLY the editor — no welcome content. */
+.window-welcome #topbar,
+.window-welcome #workspace,
+.window-welcome #statusbar {
+  display: none !important;
+}
+
+.window-main #start-screen {
+  display: none !important;
+}
+
+/* The workspace starts hidden in the HTML; the editor window unhides it. */
+.window-main #workspace[hidden] {
+  display: flex;
+}
+
+/* The welcome window is smaller (960x640) than the old single window, so
+   the start screen is a little more compact there. */
+.window-welcome .start-inner {
+  padding-top: 32px;
+}
+
+.window-welcome .start-hero {
+  padding-bottom: 24px;
+}
+
+.window-welcome .start-logo-img {
+  max-width: 440px;
+}
