@@ -1,7 +1,6 @@
 name: UI Screenshots
 
 on:
-
   workflow_dispatch:
   push:
     branches: [main]
@@ -11,13 +10,11 @@ on:
       - 'index.html'
       - '.github/workflows/screenshots.yml'
 
-
 jobs:
   screenshot:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -25,63 +22,102 @@ jobs:
           node-version: 24
           cache: npm
 
-
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
-
 
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
 
-
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev librsvg2-dev libayatana-appindicator3-dev libssl-dev xvfb x11-apps imagemagick
-
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev patchelf xvfb imagemagick x11-utils
 
       - name: Install frontend dependencies
         run: npm ci
 
-
       - name: Build NEXA Studio
         run: npm run tauri build
 
-
-      - name: Run and screenshot
+      - name: Run and screenshot (welcome)
         run: |
           xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
-          WEBKIT_DISABLE_COMPOSITING_MODE=1 LIBGL_ALWAYS_SOFTWARE=1 ./src-tauri/target/release/nexa-studio > app.log 2>&1 &
-          APP_PID=$!
-          for i in $(seq 1 60); do
-            sleep 1
-            WIN=$(xwininfo -root -tree | grep -i "NEXA Studio" | head -1)
-            echo "wait $i: $WIN"
-            if echo "$WIN" | grep -Eq "[0-9]{3,}x[0-9]{3,}\+"; then break; fi
-          done
-          sleep 5
-          xwininfo -root -tree || true
-          SHOT_OK=0
-          for attempt in 1 2 3 4 5 6; do
-            sleep 10
-            import -window root screenshot-main.png
-            COLORS=$(identify -format "%k" screenshot-main.png 2>/dev/null || echo 0)
-            echo "attempt $attempt: unique colors = $COLORS"
-            if [ "$COLORS" -gt 100 ]; then SHOT_OK=1; break; fi
-          done
-          if [ "$SHOT_OK" -eq 0 ]; then echo "WARNING: screenshot stayed black after 6 attempts"; fi
-          kill $APP_PID || true
-          echo "--- app.log ---"
-          cat app.log || true
+            wait_visible() {
+              for i in $(seq 1 60); do
+                sleep 1
+                WIN_ID=$(xwininfo -root -tree | grep "NEXA Studio" | grep "$1" | grep -oE "0x[0-9a-f]+" | head -1)
+                if [ -n "$WIN_ID" ] && xwininfo -id "$WIN_ID" 2>/dev/null | grep -q "Map State: IsViewable"; then
+                  echo "visible: $1 window $WIN_ID"
+                  return 0
+                fi
+                echo "wait $i: $1 not visible yet"
+              done
+              echo "WARNING: $1 window never became visible"
+              xwininfo -root -tree || true
+              return 1
+            }
+            WEBKIT_DISABLE_COMPOSITING_MODE=1 LIBGL_ALWAYS_SOFTWARE=1 ./src-tauri/target/release/nexa-studio > app-welcome.log 2>&1 &
+            APP_PID=$!
+            wait_visible 960x640 || true
+            sleep 5
+            SHOT_OK=0
+            for attempt in 1 2 3 4 5 6; do
+              sleep 10
+              import -window root screenshot-welcome.png
+              COLORS=$(identify -format "%k" screenshot-welcome.png 2>/dev/null || echo 0)
+              echo "attempt $attempt: unique colors = $COLORS"
+              if [ "$COLORS" -gt 100 ]; then SHOT_OK=1; break; fi
+            done
+            if [ "$SHOT_OK" -eq 0 ]; then echo "WARNING: welcome screenshot stayed black after 6 attempts"; fi
+            kill $APP_PID || true
+            echo "--- app-welcome.log ---"
+            cat app-welcome.log || true
           '
-          ls -la screenshot-main.png
+          ls -la screenshot-welcome.png
 
+      - name: Run and screenshot (editor)
+        run: |
+          xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
+            wait_visible() {
+              for i in $(seq 1 60); do
+                sleep 1
+                WIN_ID=$(xwininfo -root -tree | grep "NEXA Studio" | grep "$1" | grep -oE "0x[0-9a-f]+" | head -1)
+                if [ -n "$WIN_ID" ] && xwininfo -id "$WIN_ID" 2>/dev/null | grep -q "Map State: IsViewable"; then
+                  echo "visible: $1 window $WIN_ID"
+                  return 0
+                fi
+                echo "wait $i: $1 not visible yet"
+              done
+              echo "WARNING: $1 window never became visible"
+              xwininfo -root -tree || true
+              return 1
+            }
+            WEBKIT_DISABLE_COMPOSITING_MODE=1 LIBGL_ALWAYS_SOFTWARE=1 NEXA_STUDIO_SCREENSHOT=editor ./src-tauri/target/release/nexa-studio > app-editor.log 2>&1 &
+            APP_PID=$!
+            wait_visible 1280x800 || true
+            sleep 5
+            SHOT_OK=0
+            for attempt in 1 2 3 4 5 6; do
+              sleep 10
+              import -window root screenshot-editor.png
+              COLORS=$(identify -format "%k" screenshot-editor.png 2>/dev/null || echo 0)
+              echo "attempt $attempt: unique colors = $COLORS"
+              if [ "$COLORS" -gt 100 ]; then SHOT_OK=1; break; fi
+            done
+            if [ "$SHOT_OK" -eq 0 ]; then echo "WARNING: editor screenshot stayed black after 6 attempts"; fi
+            kill $APP_PID || true
+            echo "--- app-editor.log ---"
+            cat app-editor.log || true
+          '
+          ls -la screenshot-editor.png
 
       - name: Upload screenshots
         uses: actions/upload-artifact@v4
         with:
           name: ui-screenshots
-          path: screenshot-main.png
+          path: |
+            screenshot-welcome.png
+            screenshot-editor.png
           if-no-files-found: error
