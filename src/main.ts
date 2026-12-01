@@ -1,10 +1,14 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { EditorState, Compartment } from "@codemirror/state";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { indentUnit } from "@codemirror/language";
 import { oneDark } from "@codemirror/theme-one-dark";
+import { Terminal } from "@xterm/xterm";
+import { FitAddon } from "@xterm/addon-fit";
+import "@xterm/xterm/css/xterm.css";
 import { nexaLanguage } from "./nexa-lang";
 import { SAMPLES } from "./samples";
 
@@ -73,6 +77,7 @@ interface CliStatus {
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 const outputEl = $("output") as HTMLElement;
 const problemsEl = $("problems") as HTMLElement;
+const terminalEl = $("terminal") as HTMLElement;
 const fileNameEl = $("file-name");
 const statusEl = $("status-text");
 const cursorPosEl = $("cursor-pos");
@@ -161,6 +166,9 @@ function applyTheme(theme: "light" | "dark") {
       effects: themeCompartment.reconfigure(theme === "dark" ? oneDark : []),
     });
   }
+  if (term) {
+    term.options.theme = terminalTheme();
+  }
 }
 
 function toggleTheme() {
@@ -205,11 +213,141 @@ function gotoLine(line: number, col: number) {
   view.focus();
 }
 
-function showTab(tab: "output" | "problems") {
+function showTab(tab: "output" | "problems" | "terminal") {
   ($("tab-output") as HTMLElement).classList.toggle("active", tab === "output");
   ($("tab-problems") as HTMLElement).classList.toggle("active", tab === "problems");
+  ($("tab-terminal") as HTMLElement).classList.toggle("active", tab === "terminal");
   outputEl.classList.toggle("active", tab === "output");
   problemsEl.classList.toggle("active", tab === "problems");
+  terminalEl.classList.toggle("active", tab === "terminal");
+  if (tab === "terminal") {
+    void ensureTerminal().then(() => {
+      fitTerminal();
+      term?.focus();
+    });
+  }
+}
+
+function toggleTerminalTab() {
+  const active = ($("tab-terminal") as HTMLElement).classList.contains("active");
+  showTab(active ? "output" : "terminal");
+}
+
+// ---------------------------------------------------------------------------
+// Integrated terminal (xterm.js + a real shell in a PTY, via the backend)
+// ---------------------------------------------------------------------------
+
+let term: Terminal | null = null;
+let fitAddon: FitAddon | null = null;
+let terminalStarted = false;
+let terminalDead = false;
+let terminalStartPromise: Promise<boolean> | null = null;
+
+function terminalTheme() {
+  return currentTheme === "dark"
+    ? {
+        background: "#0c0c0e",
+        foreground: "#e6e6e6",
+        cursor: "#0a84ff",
+        selectionBackground: "#264f78",
+      }
+    : {
+        background: "#ffffff",
+        foreground: "#1a1a1a",
+        cursor: "#007aff",
+        selectionBackground: "#b3d7ff",
+      };
+}
+
+function fitTerminal() {
+  if (!term || !fitAddon || !terminalEl.classList.contains("active")) return;
+  try {
+    fitAddon.fit();
+    const dims = fitAddon.proposeDimensions();
+    if (dims) {
+      void invoke("terminal_resize", { cols: dims.cols, rows: dims.rows }).catch(() => {});
+    }
+  } catch {
+    // The terminal is not laid out yet; the ResizeObserver retries.
+  }
+}
+
+function createTerminal() {
+  term = new Terminal({
+    theme: terminalTheme(),
+    fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+    fontSize: 13,
+    cursorBlink: true,
+    scrollback: 5000,
+  });
+  fitAddon = new FitAddon();
+  term.loadAddon(fitAddon);
+  term.open(terminalEl);
+  term.onData((data) => {
+    if (terminalDead) {
+      // The shell exited; any key restarts it.
+      void restartTerminal();
+      return;
+    }
+    void invoke("terminal_write", { data }).catch(() => {
+      terminalDead = true;
+    });
+  });
+  term.attachCustomKeyEventHandler((e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "`") {
+      toggleTerminalTab();
+      return true;
+    }
+    return false;
+  });
+  new ResizeObserver(() => fitTerminal()).observe(terminalEl);
+}
+
+async function startTerminal(): Promise<boolean> {
+  if (terminalStarted) return true;
+  try {
+    await invoke("terminal_open", { cwd: currentFolder });
+    terminalStarted = true;
+    // Opening the terminal may have auto-installed the CLI; refresh the
+    // status bar so it shows the new version right away.
+    void checkCli();
+    fitTerminal();
+    // Re-fit shortly after, once the panel has settled.
+    setTimeout(() => fitTerminal(), 500);
+  } catch (e) {
+    term?.writeln(`\r\nFailed to open the terminal: ${String(e)}`);
+    return false;
+  }
+  return true;
+}
+
+async function ensureTerminal(): Promise<boolean> {
+  if (terminalStarted) return true;
+  if (terminalStartPromise) return terminalStartPromise;
+  if (!term) createTerminal();
+  terminalStartPromise = startTerminal().finally(() => {
+    terminalStartPromise = null;
+  });
+  return terminalStartPromise;
+}
+
+async function restartTerminal() {
+  terminalDead = false;
+  terminalStarted = false;
+  term?.clear();
+  await ensureTerminal();
+  term?.focus();
+}
+
+async function initTerminalEvents() {
+  await listen<string>("terminal-output", (e) => {
+    term?.write(e.payload);
+  });
+  await listen("terminal-exited", () => {
+    terminalStarted = false;
+    terminalDead = true;
+    term?.writeln("\r\n[Process exited. Press any key to restart.]");
+  });
 }
 
 function showOutput(text: string) {
@@ -342,7 +480,7 @@ async function saveFileAs() {
 }
 
 // ---------------------------------------------------------------------------
-// File tree (recursive, expand/collapse, .nexa files only)
+// File tree (recursive, expand/collapse, .nexa files and nexa.toml)
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
@@ -641,13 +779,13 @@ function renderTree(nodes: TreeNode[], container: HTMLElement, depth: number) {
 async function refreshFileList() {
   fileTreeEl.innerHTML = "";
   if (!currentFolder) {
-    fileTreeEl.textContent = "Open a folder to see its .nexa files.";
+    fileTreeEl.textContent = "Open a folder to see its files.";
     return;
   }
   try {
     const tree = await invoke<TreeNode[]>("list_nexa_tree", { folder: currentFolder });
     if (tree.length === 0) {
-      fileTreeEl.textContent = "No .nexa files in this folder.";
+      fileTreeEl.textContent = "No .nexa files or nexa.toml in this folder.";
       return;
     }
     renderTree(tree, fileTreeEl, 0);
@@ -1097,6 +1235,7 @@ function initCrossWindow() {
 // Dev-only screenshot hook: launching with NEXA_STUDIO_SCREENSHOT=editor
 // opens the Fibonacci sample in the editor window and skips the welcome
 // window, so the CI workflow can capture both screens deterministically.
+// The terminal tab is opened too, so the editor screenshot shows it.
 async function initScreenshotHook() {
   let mode = "welcome";
   try {
@@ -1107,6 +1246,16 @@ async function initScreenshotHook() {
   if (mode !== "editor") return;
   if (!IS_WELCOME) setStatus("Sample: Fibonacci");
   await switchToEditor();
+  if (IS_WELCOME) return;
+  showTab("terminal");
+  const started = await ensureTerminal();
+  if (started) {
+    // Run a command so the screenshot shows real output, not just a bare
+    // prompt.
+    await invoke("terminal_write", { data: "echo 'NEXA Studio terminal'\r" }).catch(
+      () => {},
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1183,8 +1332,10 @@ window.addEventListener("DOMContentLoaded", () => {
   ($("cli-status") as HTMLElement).addEventListener("click", installCli);
   ($("tab-output") as HTMLElement).addEventListener("click", () => showTab("output"));
   ($("tab-problems") as HTMLElement).addEventListener("click", () => showTab("problems"));
+  ($("tab-terminal") as HTMLElement).addEventListener("click", () => showTab("terminal"));
+  void initTerminalEvents();
 
-  // Ctrl/Cmd+S saves, Ctrl/Cmd+Enter runs.
+  // Ctrl/Cmd+S saves, Ctrl/Cmd+Enter runs, Ctrl/Cmd+` toggles the terminal.
   document.addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === "s") {
       e.preventDefault();
@@ -1192,6 +1343,9 @@ window.addEventListener("DOMContentLoaded", () => {
     } else if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
       e.preventDefault();
       runCode();
+    } else if ((e.ctrlKey || e.metaKey) && e.key === "`") {
+      e.preventDefault();
+      toggleTerminalTab();
     }
   });
 

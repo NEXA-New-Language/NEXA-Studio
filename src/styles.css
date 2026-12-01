@@ -432,6 +432,20 @@ button.primary:hover:not(:disabled) {
   color: var(--warning);
 }
 
+/* Terminal tab (xterm.js): the panel body is the terminal's container. */
+#terminal {
+  padding: 0;
+  overflow: hidden;
+}
+
+#terminal .xterm {
+  height: 100%;
+}
+
+#terminal .xterm-viewport {
+  overflow-y: auto;
+}
+
 /* Copilot panel */
 #copilot[hidden],
 #split-copilot[hidden] {

@@ -29,6 +29,8 @@ reqwest = { version = "0.12", features = ["json", "rustls-tls"], default-feature
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 # SHA-256 verification for downloaded CLI release assets.
 sha2 = "0.10"
+# Integrated terminal: spawn the user's real shell in a PTY.
+portable-pty = "0.8"
 # The NEXA compiler itself, as a library: Studio compiles and runs NEXA
 # code with the real compiler. Pinned to the v1.1.0 release.
 nexa = { git = "https://github.com/NEXA-New-Language/nexa", tag = "v1.1.0" }

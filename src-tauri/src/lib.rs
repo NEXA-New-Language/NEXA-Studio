@@ -9,11 +9,12 @@
 // not their stdout.
 
 use serde::{Deserialize, Serialize};
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
+use tauri::Emitter;
 use tauri::Manager;
 
 /// Seconds before a running program is killed (CLI programs only).
@@ -273,7 +274,8 @@ fn list_nexa_files(folder: String) -> Result<Vec<String>, String> {
     Ok(files)
 }
 
-/// A node of the folder tree: a directory (with children) or a .nexa file.
+/// A node of the folder tree: a directory (with children) or a file
+/// (.nexa or nexa.toml).
 #[derive(Serialize, Debug)]
 struct TreeNode {
     name: String,
@@ -288,9 +290,9 @@ fn is_skipped_dir(name: &str) -> bool {
     name.starts_with('.') || name == "target" || name == "node_modules" || name == "dist"
 }
 
-/// Recursively collect .nexa files under `dir`. A directory is included
-/// only when its subtree contains at least one .nexa file. Depth is capped
-/// so a deep tree cannot hang the UI.
+/// Recursively collect .nexa files and nexa.toml under `dir`. A directory
+/// is included only when its subtree contains at least one of them. Depth
+/// is capped so a deep tree cannot hang the UI.
 fn collect_tree(dir: &Path, depth: usize) -> Vec<TreeNode> {
     if depth > 6 {
         return Vec::new();
@@ -318,7 +320,9 @@ fn collect_tree(dir: &Path, depth: usize) -> Vec<TreeNode> {
                     children,
                 });
             }
-        } else if path.is_file() && path.extension().map(|e| e == "nexa").unwrap_or(false) {
+        } else if path.is_file()
+            && (path.extension().map(|e| e == "nexa").unwrap_or(false) || name == "nexa.toml")
+        {
             files.push(TreeNode {
                 name,
                 path: path.to_string_lossy().to_string(),
@@ -331,8 +335,8 @@ fn collect_tree(dir: &Path, depth: usize) -> Vec<TreeNode> {
     dirs
 }
 
-/// List the folder as a tree of directories and .nexa files (recursive,
-/// sorted, directories first). Empty directories are omitted.
+/// List the folder as a tree of directories, .nexa files, and nexa.toml
+/// (recursive, sorted, directories first). Empty directories are omitted.
 #[tauri::command]
 fn list_nexa_tree(folder: String) -> Result<Vec<TreeNode>, String> {
     let root = Path::new(&folder);
@@ -1151,6 +1155,21 @@ fn is_executable(p: &Path) -> bool {
     p.is_file()
 }
 
+/// The CLI install directory (~/.local/bin on Unix, %USERPROFILE%\.local\bin
+/// on Windows) — where install_nexa_cli_from_release installs the binary,
+/// and the directory the terminal prepends to the shell's PATH.
+/// Test seam: NEXA_STUDIO_CLI_DIR overrides it (tests only; production
+/// never sets this variable).
+fn cli_install_dir() -> Option<PathBuf> {
+    if let Ok(dir) = std::env::var("NEXA_STUDIO_CLI_DIR") {
+        if !dir.is_empty() {
+            return Some(PathBuf::from(dir));
+        }
+    }
+    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
+    Some(PathBuf::from(home).join(".local").join("bin"))
+}
+
 /// Search PATH (plus ~/.local/bin) for the `nexa` binary.
 pub fn find_nexa_cli() -> Option<PathBuf> {
     let name = nexa_binary_name();
@@ -1326,10 +1345,7 @@ pub async fn install_nexa_cli_from_release() -> Result<CliStatus, String> {
     let Some(src) = found else {
         return Err("No nexa binary found in the archive.".to_string());
     };
-    let home = std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .ok_or("Could not find the home folder.")?;
-    let dest_dir = PathBuf::from(home).join(".local").join("bin");
+    let dest_dir = cli_install_dir().ok_or("Could not find the home folder.")?;
     std::fs::create_dir_all(&dest_dir).map_err(|e| format!("Could not create ~/.local/bin: {e}"))?;
     let dest = dest_dir.join(bin_name);
     std::fs::copy(&src, &dest).map_err(|e| format!("Could not install nexa: {e}"))?;
@@ -1512,6 +1528,374 @@ fn switch_to_welcome(app: tauri::AppHandle) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Integrated terminal (v6): a real shell in a PTY (portable-pty), streamed
+// to the xterm.js frontend via Tauri events. One terminal instance is
+// enough for v6. The shell runs in the open project folder (or the home
+// directory), with the CLI install dir prepended to PATH so `nexa` works
+// there — the CLI is auto-installed from the release on first terminal
+// open when it is missing.
+// ---------------------------------------------------------------------------
+
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::OnceLock;
+
+struct TerminalState {
+    master: Box<dyn portable_pty::MasterPty + Send>,
+    writer: Box<dyn std::io::Write + Send>,
+    child: Box<dyn portable_pty::Child + Send + Sync>,
+    generation: u64,
+}
+
+static TERMINAL: OnceLock<std::sync::Mutex<Option<TerminalState>>> = OnceLock::new();
+static TERMINAL_LOG: OnceLock<std::sync::Mutex<String>> = OnceLock::new();
+static TERMINAL_GENERATION: AtomicU64 = AtomicU64::new(0);
+/// The CLI auto-install is attempted at most once per app session, so a
+/// failed install does not make every terminal open wait on a download.
+static CLI_INSTALL_TRIED: AtomicBool = AtomicBool::new(false);
+
+fn terminal_state() -> &'static std::sync::Mutex<Option<TerminalState>> {
+    TERMINAL.get_or_init(|| std::sync::Mutex::new(None))
+}
+
+fn terminal_log() -> &'static std::sync::Mutex<String> {
+    TERMINAL_LOG.get_or_init(|| std::sync::Mutex::new(String::new()))
+}
+
+/// Append terminal output to the in-memory log (kept to the last 64 KiB).
+/// The reader thread and the install note both go through here; tests read
+/// the log to assert on shell output.
+fn terminal_log_push(text: &str) {
+    let mut log = terminal_log().lock().unwrap_or_else(|e| e.into_inner());
+    log.push_str(text);
+    const MAX_LOG: usize = 64 * 1024;
+    if log.len() > MAX_LOG {
+        let excess = log.len() - MAX_LOG;
+        let boundary = log[excess..]
+            .char_indices()
+            .next()
+            .map(|(i, _)| excess + i)
+            .unwrap_or(log.len());
+        log.drain(..boundary);
+    }
+}
+
+/// Send terminal output to the log and, when a frontend is attached, to it
+/// as a `terminal-output` event.
+fn emit_terminal_output(emitter: &Option<tauri::AppHandle>, text: &str) {
+    terminal_log_push(text);
+    if let Some(app) = emitter {
+        let _ = app.emit("terminal-output", text.to_string());
+    }
+}
+
+/// Decode PTY bytes incrementally, holding an incomplete multi-byte UTF-8
+/// sequence at the end of a chunk for the next one.
+struct Utf8Decoder {
+    pending: Vec<u8>,
+}
+
+impl Utf8Decoder {
+    fn new() -> Self {
+        Self { pending: Vec::new() }
+    }
+
+    fn push(&mut self, bytes: &[u8]) -> String {
+        self.pending.extend_from_slice(bytes);
+        let buf = std::mem::take(&mut self.pending);
+        let mut out = String::new();
+        let mut rest: &[u8] = &buf;
+        loop {
+            match std::str::from_utf8(rest) {
+                Ok(s) => {
+                    out.push_str(s);
+                    break;
+                }
+                Err(e) => {
+                    let valid = e.valid_up_to();
+                    out.push_str(&String::from_utf8_lossy(&rest[..valid]));
+                    match e.error_len() {
+                        Some(len) => {
+                            out.push('\u{FFFD}');
+                            rest = &rest[valid + len..];
+                        }
+                        None => {
+                            self.pending = rest[valid..].to_vec();
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }
+}
+
+/// The user's login shell: $SHELL when it exists, else bash/sh on Linux,
+/// zsh on macOS, PowerShell on Windows.
+fn default_shell() -> String {
+    if let Ok(shell) = std::env::var("SHELL") {
+        if !shell.is_empty() && Path::new(&shell).exists() {
+            return shell;
+        }
+    }
+    if cfg!(target_os = "macos") {
+        return "/bin/zsh".to_string();
+    }
+    if cfg!(target_os = "windows") {
+        return "powershell.exe".to_string();
+    }
+    if Path::new("/bin/bash").exists() {
+        "/bin/bash".to_string()
+    } else {
+        "/bin/sh".to_string()
+    }
+}
+
+/// PATH for the terminal child: the CLI install dir first, then the
+/// inherited PATH, so `nexa` works in the terminal even when Studio's own
+/// PATH does not include ~/.local/bin.
+fn terminal_child_path() -> Option<String> {
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    if let Some(d) = cli_install_dir() {
+        dirs.push(d);
+    }
+    if let Some(path) = std::env::var_os("PATH") {
+        dirs.extend(std::env::split_paths(&path));
+    }
+    std::env::join_paths(dirs)
+        .ok()
+        .map(|p| p.to_string_lossy().to_string())
+}
+
+/// Working directory for a new terminal: the open project folder, or the
+/// user's home directory when no folder is open.
+fn terminal_cwd(cwd: Option<String>) -> Option<PathBuf> {
+    if let Some(dir) = cwd {
+        let p = PathBuf::from(&dir);
+        if p.is_dir() {
+            return Some(p);
+        }
+    }
+    std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+        .filter(|p| p.is_dir())
+}
+
+/// What the terminal does about the nexa CLI when it is missing.
+#[allow(dead_code)] // `Skip` is only constructed in tests.
+enum TerminalCliSetup {
+    /// Auto-install from the release on first terminal open (production).
+    Auto,
+    /// Do not touch the CLI (tests that only exercise the PTY).
+    Skip,
+}
+
+/// "Install" a fake `nexa` binary into the CLI install directory (test
+/// seam for ensure_nexa_cli_for_terminal).
+fn install_fake_cli(fake: &str) -> Result<String, String> {
+    let src = Path::new(fake);
+    if !src.is_file() {
+        return Err(format!("Fake CLI not found: {fake}"));
+    }
+    let dest_dir = cli_install_dir().ok_or("Could not find the home folder.")?;
+    std::fs::create_dir_all(&dest_dir)
+        .map_err(|e| format!("Could not create {dest_dir:?}: {e}"))?;
+    let dest = dest_dir.join(nexa_binary_name());
+    std::fs::copy(src, &dest).map_err(|e| format!("Could not install the fake CLI: {e}"))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&dest, std::fs::Permissions::from_mode(0o755));
+    }
+    Ok(cli_version(&dest).unwrap_or_else(|| "?".to_string()))
+}
+
+/// Make sure `nexa` is available before opening a terminal. Returns a
+/// short note to show in the terminal (installed / install failed), or
+/// None when the CLI was already there.
+async fn ensure_nexa_cli_for_terminal() -> Option<String> {
+    if find_nexa_cli().is_some() {
+        return None;
+    }
+    if CLI_INSTALL_TRIED.swap(true, Ordering::SeqCst) {
+        return Some(
+            "The nexa CLI is not installed, and installing it was already attempted once this session. `nexa` is not available in this terminal — install it from the status bar."
+                .to_string(),
+        );
+    }
+    // Test seam: NEXA_STUDIO_FAKE_CLI_INSTALL points at a fake `nexa`
+    // binary; "installing" copies it into the CLI install directory
+    // instead of downloading the release. Production never sets this.
+    if let Ok(fake) = std::env::var("NEXA_STUDIO_FAKE_CLI_INSTALL") {
+        return match install_fake_cli(&fake) {
+            Ok(version) => Some(format!(
+                "Installed nexa CLI {version} — `nexa` is now available in this terminal."
+            )),
+            Err(e) => Some(format!(
+                "Could not install the nexa CLI ({e}). `nexa` is not available in this terminal."
+            )),
+        };
+    }
+    match install_nexa_cli_from_release().await {
+        Ok(status) => Some(format!(
+            "Installed nexa CLI {} — `nexa` is now available in this terminal.",
+            status.version.as_deref().unwrap_or("?")
+        )),
+        Err(e) => Some(format!(
+            "Could not install the nexa CLI ({e}). `nexa` is not available in this terminal — install it from the status bar."
+        )),
+    }
+}
+
+/// Spawn the shell in a PTY and start the reader thread. When a live
+/// session already exists this is a no-op. `note` (the CLI install result)
+/// is shown in the terminal before the shell prompt.
+fn spawn_terminal(
+    emitter: Option<tauri::AppHandle>,
+    cwd: Option<String>,
+    note: Option<String>,
+) -> Result<(), String> {
+    {
+        let mut state = terminal_state().lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(s) = state.as_mut() {
+            match s.child.try_wait() {
+                Ok(None) => return Ok(()),
+                _ => *state = None,
+            }
+        }
+    }
+    // The install note goes first so it reads above the shell prompt.
+    if let Some(note) = note {
+        emit_terminal_output(&emitter, &format!("\r\n{note}\r\n"));
+    }
+    let shell = default_shell();
+    let pair = portable_pty::native_pty_system()
+        .openpty(portable_pty::PtySize {
+            rows: 24,
+            cols: 80,
+            pixel_width: 0,
+            pixel_height: 0,
+        })
+        .map_err(|e| format!("Could not open a terminal: {e}"))?;
+    let mut cmd = portable_pty::CommandBuilder::new(&shell);
+    if let Some(dir) = terminal_cwd(cwd) {
+        cmd.cwd(dir);
+    }
+    if let Some(path) = terminal_child_path() {
+        cmd.env("PATH", path);
+    }
+    cmd.env("TERM", "xterm-256color");
+    let child = pair
+        .slave
+        .spawn_command(cmd)
+        .map_err(|e| format!("Could not start {shell}: {e}"))?;
+    let mut reader = pair
+        .master
+        .try_clone_reader()
+        .map_err(|e| format!("Could not read the terminal: {e}"))?;
+    let writer = pair
+        .master
+        .take_writer()
+        .map_err(|e| format!("Could not write to the terminal: {e}"))?;
+    let generation = TERMINAL_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
+    {
+        let mut state = terminal_state().lock().unwrap_or_else(|e| e.into_inner());
+        *state = Some(TerminalState {
+            master: pair.master,
+            writer,
+            child,
+            generation,
+        });
+    }
+    // Reader thread: shell output -> log + frontend event. On EOF the
+    // shell has exited; clear the session (only if it is still ours) and
+    // tell the frontend so it can offer a restart.
+    let emitter2 = emitter.clone();
+    std::thread::spawn(move || {
+        let mut decoder = Utf8Decoder::new();
+        let mut buf = [0u8; 4096];
+        loop {
+            match reader.read(&mut buf) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => {
+                    let text = decoder.push(&buf[..n]);
+                    if !text.is_empty() {
+                        emit_terminal_output(&emitter2, &text);
+                    }
+                }
+            }
+        }
+        let mut state = terminal_state().lock().unwrap_or_else(|e| e.into_inner());
+        let ours = state.as_ref().map(|s| s.generation) == Some(generation);
+        if ours {
+            *state = None;
+        }
+        drop(state);
+        if ours {
+            if let Some(app) = emitter2 {
+                let _ = app.emit("terminal-exited", ());
+            }
+        }
+    });
+    Ok(())
+}
+
+async fn terminal_open_inner(
+    emitter: Option<tauri::AppHandle>,
+    cwd: Option<String>,
+    cli_setup: TerminalCliSetup,
+) -> Result<(), String> {
+    let mut note: Option<String> = None;
+    if matches!(cli_setup, TerminalCliSetup::Auto) {
+        note = ensure_nexa_cli_for_terminal().await;
+    }
+    spawn_terminal(emitter, cwd, note)
+}
+
+#[tauri::command]
+async fn terminal_open(app: tauri::AppHandle, cwd: Option<String>) -> Result<(), String> {
+    terminal_open_inner(Some(app), cwd, TerminalCliSetup::Auto).await
+}
+
+#[tauri::command]
+fn terminal_write(data: String) -> Result<(), String> {
+    let mut state = terminal_state().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(s) = state.as_mut() else {
+        return Err("The terminal is not open.".to_string());
+    };
+    s.writer
+        .write_all(data.as_bytes())
+        .and_then(|_| s.writer.flush())
+        .map_err(|e| format!("Could not write to the terminal: {e}"))
+}
+
+#[tauri::command]
+fn terminal_resize(cols: u16, rows: u16) -> Result<(), String> {
+    let state = terminal_state().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(s) = state.as_ref() else {
+        return Err("The terminal is not open.".to_string());
+    };
+    s.master
+        .resize(portable_pty::PtySize {
+            rows,
+            cols,
+            pixel_width: 0,
+            pixel_height: 0,
+        })
+        .map_err(|e| format!("Could not resize the terminal: {e}"))
+}
+
+#[tauri::command]
+fn terminal_close() {
+    let mut state = terminal_state().lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(mut s) = state.take() {
+        let _ = s.child.kill();
+    }
+    TERMINAL_GENERATION.fetch_add(1, Ordering::SeqCst);
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -1557,7 +1941,11 @@ pub fn run() {
             create_nexa_project_fallback,
             get_launch_mode,
             switch_to_editor,
-            switch_to_welcome
+            switch_to_welcome,
+            terminal_open,
+            terminal_write,
+            terminal_resize,
+            terminal_close
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -1899,6 +2287,159 @@ mod tests {
         );
         assert!(r2.compiled);
         assert!(r2.output.contains("Hello, NEXA!"), "fallback output: {}", r2.output);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn tree_includes_nexa_toml() {
+        let dir = std::env::temp_dir().join(format!(
+            "nexa-studio-tree-toml-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("nexa.toml"), "[package]\nname = \"x\"\nversion = \"0.1.0\"\n")
+            .unwrap();
+        std::fs::write(dir.join("main.nexa"), HELLO).unwrap();
+        std::fs::write(dir.join("note.txt"), "not nexa").unwrap();
+        let tree = list_nexa_tree(dir.to_string_lossy().to_string()).unwrap();
+        let names: Vec<&str> = tree.iter().map(|n| n.name.as_str()).collect();
+        assert!(names.contains(&"nexa.toml"), "tree: {tree:?}");
+        assert!(names.contains(&"main.nexa"), "tree: {tree:?}");
+        assert!(!names.contains(&"note.txt"), "tree: {tree:?}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    // --- v6: integrated terminal ---
+
+    #[cfg(test)]
+    fn terminal_output_log() -> String {
+        terminal_log().lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    #[cfg(test)]
+    fn terminal_clear_log() {
+        terminal_log().lock().unwrap_or_else(|e| e.into_inner()).clear();
+    }
+
+    #[cfg(test)]
+    fn terminal_is_alive() -> bool {
+        let mut state = terminal_state().lock().unwrap_or_else(|e| e.into_inner());
+        match state.as_mut() {
+            Some(s) => matches!(s.child.try_wait(), Ok(None)),
+            None => false,
+        }
+    }
+
+    #[cfg(test)]
+    fn wait_for_condition(mut cond: impl FnMut() -> bool, secs: u64) -> bool {
+        let deadline = Instant::now() + Duration::from_secs(secs);
+        while Instant::now() < deadline {
+            if cond() {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        cond()
+    }
+
+    /// The terminal tests share one global PTY session and mutate the CLI
+    /// install seams, so they live in a single test (like `launch_mode`
+    /// consolidates the env-var cases) — parallel tests cannot race it.
+    #[tokio::test]
+    async fn terminal_shell_and_cli() {
+        // --- Part A: plain shell (no CLI setup) ---
+        terminal_close();
+        terminal_clear_log();
+        terminal_open_inner(None, None, TerminalCliSetup::Skip)
+            .await
+            .expect("terminal should open");
+        assert!(terminal_is_alive(), "shell should be alive after open");
+        terminal_write("echo hello-pty-123\r".to_string()).expect("write should work");
+        assert!(
+            wait_for_condition(|| terminal_output_log().contains("hello-pty-123"), 5),
+            "PTY output: {:?}",
+            terminal_output_log()
+        );
+        terminal_resize(120, 40).expect("resize should work");
+        terminal_write("exit\r".to_string()).expect("write should work");
+        assert!(
+            wait_for_condition(|| !terminal_is_alive(), 5),
+            "shell should exit after `exit`"
+        );
+
+        // --- Part B: CLI auto-install (fake) makes `nexa --version` work ---
+        // The real ~/.local/bin is untouched and no download happens: the
+        // CLI install dir points at a temp dir and the "installer" copies
+        // the fake `nexa` there instead of downloading the release.
+        let dir = std::env::temp_dir().join(format!(
+            "nexa-studio-terminal-cli-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let fake = write_fake_nexa(&dir);
+        let cli_present_before = find_nexa_cli().is_some();
+        unsafe {
+            std::env::set_var("NEXA_STUDIO_CLI_DIR", dir.join("bin"));
+            std::env::set_var("NEXA_STUDIO_FAKE_CLI_INSTALL", &fake);
+        }
+        CLI_INSTALL_TRIED.store(false, Ordering::SeqCst);
+        terminal_close();
+        terminal_clear_log();
+        terminal_open_inner(None, None, TerminalCliSetup::Auto)
+            .await
+            .expect("terminal should open");
+        if !cli_present_before {
+            assert!(
+                terminal_output_log().contains("Installed nexa CLI 1.1.0"),
+                "install note: {:?}",
+                terminal_output_log()
+            );
+            assert!(
+                dir.join("bin").join("nexa").is_file(),
+                "fake CLI should be installed"
+            );
+        }
+        terminal_write("nexa --version\r".to_string()).expect("write should work");
+        assert!(
+            wait_for_condition(|| terminal_output_log().contains("nexa 1.1.0"), 5),
+            "PTY output: {:?}",
+            terminal_output_log()
+        );
+
+        // --- Part C: a failing install shows a clear message ---
+        // Only meaningful when no real CLI was there to begin with (else
+        // the ensure step short-circuits before installing).
+        if !cli_present_before {
+            CLI_INSTALL_TRIED.store(false, Ordering::SeqCst);
+            unsafe {
+                std::env::set_var("NEXA_STUDIO_FAKE_CLI_INSTALL", dir.join("missing-nexa"));
+            }
+            terminal_close();
+            terminal_clear_log();
+            terminal_open_inner(None, None, TerminalCliSetup::Auto)
+                .await
+                .expect("terminal should open even when the install fails");
+            assert!(
+                terminal_output_log().contains("Could not install the nexa CLI"),
+                "failure note: {:?}",
+                terminal_output_log()
+            );
+        }
+
+        terminal_close();
+        unsafe {
+            std::env::remove_var("NEXA_STUDIO_CLI_DIR");
+            std::env::remove_var("NEXA_STUDIO_FAKE_CLI_INSTALL");
+        }
+        CLI_INSTALL_TRIED.store(false, Ordering::SeqCst);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

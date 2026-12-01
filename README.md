@@ -8,11 +8,12 @@ The IDE for [NEXA](https://github.com/NEXA-New-Language/nexa) — write, check, 
 - **Run** — compiles the program with the real NEXA compiler and runs it; output appears in the Output pane. A runaway program is stopped after 10 seconds. UI programs launch their window.
 - **Check** — parse, semantic analysis, and lint; errors and warnings appear in the Problems pane with line and column. Click a problem to jump to it.
 - **Two windows** — the welcome screen and the editor are separate windows (Xcode-style). On launch only the welcome window shows: a dark screen with the NEXA logo, actions (new project, open folder), recent projects (up to 10, remembered locally), and quick links to the built-in samples. Opening anything shows the editor window and hides the welcome window. The Home button returns to the welcome window; closing the editor window does the same, and closing the welcome window quits the app.
-- **Files** — New / Open / Save (Ctrl+S), folder tree for `.nexa` files (expand/collapse), built-in samples.
+- **Files** — New / Open / Save (Ctrl+S), folder tree for `.nexa` files and `nexa.toml` (expand/collapse), built-in samples.
+- **Terminal** — an integrated terminal in the bottom panel (Output / Problems / Terminal, Ctrl+` to toggle). It runs your real shell in the project folder, so you can run `nexa run`, `nexa check`, `ls`, and anything else there. `nexa` works in the terminal right away: the terminal puts `~/.local/bin` on PATH, and if the CLI is not installed it is installed automatically the first time you open the terminal (same SHA-256-verified download as the one-click install in the status bar; if the install fails, the terminal says so plainly).
 - **Xcode-style UI** — clean toolbar with grouped actions and icons, resizable sidebar / output panels (drag the splitters), light and dark themes (toolbar toggle, dark by default). The UI is in English; a language toggle is a possible future addition.
 - **AI Copilot** — ask a local Ollama model about the code in the editor (right panel). Quick actions: explain the code, find and fix bugs. Answers can be copied or inserted into the editor. The model runs on your machine, so code never leaves it. The copilot can also *do* things: read/write files, list project files, run `nexa check` / `nexa run`, and run shell commands — each action asks for your approval first (see below).
 - **nexa CLI integration** — Studio detects the `nexa` CLI, shows its version in the status bar, installs it on one click when missing, and uses it for `nexa new` and `nexa run` when available (falling back to the embedded compiler otherwise).
-- **Shortcuts** — Ctrl/Cmd+S saves, Ctrl/Cmd+Enter runs.
+- **Shortcuts** — Ctrl/Cmd+S saves, Ctrl/Cmd+Enter runs, Ctrl/Cmd+` toggles the terminal.
 
 ## AI Copilot
 
@@ -89,7 +90,7 @@ npm run tauri build
 
 The GitHub Actions workflow "UI Screenshots" captures two screenshots on every push to main: the welcome window (`screenshot-welcome.png`) and the editor (`screenshot-editor.png`).
 
-To capture the editor view locally, launch with `NEXA_STUDIO_SCREENSHOT=editor` — the app skips the welcome window and opens the Fibonacci sample in the editor instead. This is a dev-only hook; it does nothing in normal use.
+To capture the editor view locally, launch with `NEXA_STUDIO_SCREENSHOT=editor` — the app skips the welcome window and opens the Fibonacci sample in the editor instead, with the terminal open. This is a dev-only hook; it does nothing in normal use.
 
 ## Notes
 
