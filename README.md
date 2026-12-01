@@ -2,6 +2,14 @@
 
 The IDE for [NEXA](https://github.com/NEXA-New-Language/nexa) — write, check, and run NEXA programs in one place.
 
+## Screenshots
+
+![Welcome window](docs/screenshots/screenshot-welcome.png)
+*The welcome window — NEXA logo, new project, recent projects, samples.*
+
+![Editor window](docs/screenshots/screenshot-editor.png)
+*The editor — Fibonacci sample with the integrated terminal open.*
+
 ## Features
 
 - **Editor** — NEXA syntax highlighting (CodeMirror 6), line numbers, 4-space indent, undo/redo.
