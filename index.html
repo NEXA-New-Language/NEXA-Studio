@@ -51,38 +51,25 @@
     </header>
 
     <div id="start-screen">
-      <div class="start-glow" aria-hidden="true"></div>
       <div class="start-inner">
-        <div class="start-main">
-          <div class="start-hero">
-            <div class="start-logo-wrap"><img src="/src/assets/nexa-logo.png" class="start-logo-img" alt="NEXA — Code Beyond" /></div>
-            <div class="start-title">NEXA Studio</div>
-            <div class="start-tagline">Write declarative UI. Ship a native app. In an instant.</div>
-            <div class="start-chips">
-              <span class="chip chip-accent">Compiler v1.7 + enum</span>
-              <span class="chip">No VM · No GC</span>
-              <span class="chip">~0.3s builds</span>
-            </div>
-            <div class="start-version">Version 0.2.0</div>
-          </div>
-          <div class="start-actions">
-            <button id="btn-start-new" type="button" class="start-action"><span class="action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span><span class="action-text"><span class="action-title">Create a New Project</span><span class="action-desc">Start a new NEXA project from a template.</span></span></button>
-            <button id="btn-start-open" type="button" class="start-action"><span class="action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span><span class="action-text"><span class="action-title">Open a Project or Folder</span><span class="action-desc">Open an existing project folder.</span></span></button>
-          </div>
-          <section class="start-section">
-            <h2>Start from a Sample</h2>
-            <div id="start-samples" class="start-list"></div>
-          </section>
+        <div class="start-side">
+          <img src="/src/assets/nexa-logo.png" class="start-logo-img" alt="NEXA — Code Beyond" />
+          <div class="start-title">NEXA Studio</div>
+          <div class="start-version">Version 0.2.0</div>
           <div class="start-cli" id="start-cli">CLI: Checking…</div>
         </div>
-        <div class="start-side">
-          <section class="start-panel">
+        <div class="start-main">
+          <div class="start-actions">
+            <button id="btn-start-new" type="button" class="start-action"><span class="action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span><span class="action-text"><span class="action-title">Create a New Project</span><span class="action-desc">Start a new NEXA project from a template.</span></span></button>
+            <button id="btn-start-open" type="button" class="start-action"><span class="action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span><span class="action-text"><span class="action-title">Open a Project or Folder</span><span class="action-desc">Open an existing project folder.</span></span></button>
+          </div>
+          <section class="start-section">
             <h2>Recent Projects</h2>
             <div id="recent-list" class="start-list"></div>
           </section>
-          <section class="start-panel start-panel-tip">
-            <h2>Code Beyond</h2>
-            <p>Even on a weak PC, build a native app with declarative UI — together with AI, verified by the compiler.</p>
+          <section class="start-section">
+            <h2>Samples</h2>
+            <div id="start-samples" class="start-list start-samples"></div>
           </section>
         </div>
       </div>
