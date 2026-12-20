@@ -4,7 +4,7 @@ import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialo
 import { EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { EditorState, Compartment } from "@codemirror/state";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { indentUnit } from "@codemirror/language";
+import { indentUnit, syntaxHighlighting, defaultHighlightStyle } from "@codemirror/language";
 import { oneDark } from "@codemirror/theme-one-dark";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
@@ -135,6 +135,7 @@ const expandedDirs = new Set<string>();
 
 const languageCompartment = new Compartment();
 const themeCompartment = new Compartment();
+const lightEditorTheme = syntaxHighlighting(defaultHighlightStyle);
 
 // Inline SVG icons (24x24 viewBox, stroke/fill: currentColor).
 const ICON_MOON =
@@ -147,12 +148,12 @@ const ICON_FILE =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>';
 
 // ---------------------------------------------------------------------------
-// Theme (dark default, Xcode-like; light is available via the toggle)
+// Theme (light default, Xcode-like; dark is available via the toggle)
 // ---------------------------------------------------------------------------
 
-const THEME_KEY = "nexa-studio-theme";
+const THEME_KEY = "nexa-studio-theme-v2";
 let currentTheme: "light" | "dark" =
-  (localStorage.getItem(THEME_KEY) as "light" | "dark" | null) || "dark";
+  (localStorage.getItem(THEME_KEY) as "light" | "dark" | null) || "light";
 
 function applyTheme(theme: "light" | "dark") {
   currentTheme = theme;
@@ -165,7 +166,7 @@ function applyTheme(theme: "light" | "dark") {
       : `${ICON_SUN}<span>Light</span>`;
   if (view) {
     view.dispatch({
-      effects: themeCompartment.reconfigure(theme === "dark" ? oneDark : []),
+      effects: themeCompartment.reconfigure(theme === "dark" ? oneDark : lightEditorTheme),
     });
   }
   if (term) {
@@ -1300,7 +1301,7 @@ function initEditor() {
       history(),
       keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
       indentUnit.of("    "),
-      themeCompartment.of(currentTheme === "dark" ? oneDark : []),
+      themeCompartment.of(currentTheme === "dark" ? oneDark : lightEditorTheme),
       languageCompartment.of(nexaLanguage),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) {

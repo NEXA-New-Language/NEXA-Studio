@@ -1,30 +1,30 @@
-/* NEXA Studio v4 — Xcode-inspired UI, English-first.
-   Dark theme is the default. One accent per theme (#007aff light,
-   #0a84ff dark), used sparingly. Spacing is on an 8px scale,
-   dividers are 1px, buttons have a 6px radius. */
+/* NEXA Studio — Xcode-inspired UI, English-first.
+   Light theme is the default. The wave-N logo's flat blue (#0071FF)
+   and violet (#7D31F8) are the identity accents, used sparingly.
+   Spacing is on an 8px scale, dividers are 1px, buttons have a 6px radius. */
 
 :root,
 html[data-theme="light"] {
-  --bg: #f5f5f7;
+  --bg: #f7f8fc;
   --bg-elevated: #ffffff;
-  --bg-sidebar: #f6f6f6;
+  --bg-sidebar: #f1f4fa;
   --bg-panel: #ffffff;
-  --bg-status: #ececee;
-  --status-text: #3a3a3c;
-  --border: #d1d1d6;
-  --border-strong: #c6c6cb;
-  --text: #1d1d1f;
-  --text-secondary: #6e6e73;
-  --text-muted: #86868b;
-  --accent: #007aff;
-  --accent-hover: #0a84ff;
-  --accent-soft: #e5f1ff;
+  --bg-status: #edf1f8;
+  --status-text: #46536a;
+  --border: #dde3ef;
+  --border-strong: #cbd4e4;
+  --text: #172033;
+  --text-secondary: #5f6b7f;
+  --text-muted: #8490a5;
+  --accent: #0071ff;
+  --accent-hover: #0062db;
+  --accent-soft: #e8f2ff;
   --btn-bg: #ffffff;
-  --btn-hover: #f0f0f2;
-  --btn-active: #e8e8ed;
-  --selection: rgba(0, 122, 255, 0.16);
-  --row-hover: #ececf1;
-  --row-active: #dbe9ff;
+  --btn-hover: #f0f4fb;
+  --btn-active: #e5ecf8;
+  --selection: rgba(0, 113, 255, 0.16);
+  --row-hover: #eaf0fa;
+  --row-active: #dceaff;
   --editor-bg: #ffffff;
   --input-bg: #ffffff;
   --error: #d70015;
@@ -583,8 +583,8 @@ button.primary:hover:not(:disabled) {
 
 /* Start screen — Xcode welcome window: a quiet left pane with the app
    mark, name and version, and a plain list of actions on the right.
-   No cards, no chips, no glow; the wave-N logo's flat blue/violet is
-   the only color. */
+   Bright and simple: white / light-grey surfaces, with the wave-N
+   logo's flat blue/violet as the only color. No cards, no chips. */
 #workspace[hidden],
 #start-screen[hidden] {
   display: none;
@@ -594,8 +594,8 @@ button.primary:hover:not(:disabled) {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  background: #1a1a1c;
-  color: #f5f5f7;
+  background: #f7f8fc;
+  color: #172033;
 }
 
 .start-inner {
@@ -611,8 +611,8 @@ button.primary:hover:not(:disabled) {
   align-items: center;
   text-align: center;
   padding: 72px 36px 28px;
-  border-right: 1px solid rgba(255, 255, 255, 0.08);
-  background: #202022;
+  border-right: 1px solid #e1e6f0;
+  background: linear-gradient(180deg, #ffffff 0%, #eef3ff 100%);
 }
 
 .start-logo-img {
@@ -626,13 +626,13 @@ button.primary:hover:not(:disabled) {
   font-size: 27px;
   font-weight: 700;
   letter-spacing: -0.01em;
-  color: #f5f5f7;
+  color: #172033;
 }
 
 .start-version {
   margin-top: 5px;
   font-size: 13px;
-  color: #8e8e93;
+  color: #718096;
 }
 
 .start-cli {
@@ -640,12 +640,12 @@ button.primary:hover:not(:disabled) {
   margin-top: auto;
   padding-top: 32px;
   font-size: 12px;
-  color: #6e6e73;
+  color: #8490a5;
   cursor: pointer;
 }
 
 .start-cli:hover {
-  color: #a1a1a6;
+  color: #0071ff;
 }
 
 /* Right pane: actions, recents, samples as plain rows. */
@@ -677,14 +677,14 @@ button.primary:hover:not(:disabled) {
 }
 
 .start-action:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(0, 113, 255, 0.07);
 }
 
 .action-icon {
   flex-shrink: 0;
   width: 28px;
   height: 28px;
-  color: #0a84ff;
+  color: #0071ff;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -705,12 +705,12 @@ button.primary:hover:not(:disabled) {
 .action-title {
   font-size: 15px;
   font-weight: 600;
-  color: #f5f5f7;
+  color: #172033;
 }
 
 .action-desc {
   font-size: 13px;
-  color: #8e8e93;
+  color: #718096;
 }
 
 .start-section {
@@ -720,7 +720,7 @@ button.primary:hover:not(:disabled) {
 .start-section h2 {
   font-size: 13px;
   font-weight: 600;
-  color: #a1a1a6;
+  color: #7a8699;
   margin: 0 0 6px;
 }
 
@@ -734,13 +734,13 @@ button.primary:hover:not(:disabled) {
 
 .start-list .empty-title {
   font-size: 13px;
-  color: #8e8e93;
+  color: #718096;
 }
 
 .start-list .empty-sub {
   margin-top: 2px;
   font-size: 12px;
-  color: #6e6e73;
+  color: #8490a5;
 }
 
 .start-row {
@@ -754,14 +754,14 @@ button.primary:hover:not(:disabled) {
 }
 
 .start-row:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(0, 113, 255, 0.07);
 }
 
 .start-row .row-icon {
   flex-shrink: 0;
   width: 16px;
   height: 16px;
-  color: #8e8e93;
+  color: #8490a5;
   display: inline-flex;
 }
 
@@ -778,7 +778,7 @@ button.primary:hover:not(:disabled) {
 }
 
 .start-row .name {
-  color: #e5e5e7;
+  color: #26334d;
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
@@ -786,7 +786,7 @@ button.primary:hover:not(:disabled) {
 }
 
 .start-row .sub {
-  color: #6e6e73;
+  color: #8490a5;
   font-size: 12px;
   white-space: nowrap;
   overflow: hidden;
@@ -927,8 +927,10 @@ button.primary:hover:not(:disabled) {
 /* ------------------------------------------------------------------ */
 
 :root {
-  --nexa-grad: linear-gradient(120deg, #0a84ff 0%, #5e5ce6 55%, #bf5af2 100%);
-  --nexa-glow: 0 8px 32px rgba(94, 92, 230, 0.35);
+  --nexa-blue: #0071ff;
+  --nexa-violet: #7d31f8;
+  --nexa-grad: linear-gradient(120deg, var(--nexa-blue) 0%, var(--nexa-violet) 100%);
+  --nexa-glow: 0 6px 18px rgba(0, 113, 255, 0.22);
 }
 
 html[data-theme="dark"] {
@@ -994,7 +996,7 @@ button.primary:hover:not(:disabled) {
   filter: brightness(1.12);
 }
 button:focus-visible, .start-action:focus-visible, .tree-row:focus-visible {
-  outline: 2px solid #5e5ce6;
+  outline: 2px solid var(--nexa-blue);
   outline-offset: 2px;
 }
 
@@ -1003,20 +1005,20 @@ button:focus-visible, .start-action:focus-visible, .tree-row:focus-visible {
 .side-head { letter-spacing: 0.1em; }
 .tree-row, .file-row { border-radius: 7px; padding-top: 5px; padding-bottom: 5px; }
 .tree-row.active, .file-row.active {
-  background: linear-gradient(90deg, rgba(10,132,255,0.22), rgba(191,90,242,0.14));
-  box-shadow: inset 2px 0 0 #5e5ce6;
+  background: linear-gradient(90deg, rgba(0,113,255,0.16), rgba(125,49,248,0.12));
+  box-shadow: inset 2px 0 0 var(--nexa-blue);
   color: #fff;
 }
 html[data-theme="light"] .tree-row.active,
 html[data-theme="light"] .file-row.active { color: var(--text); }
-.tree-icon.file { color: #64a8ff; }
-.tree-icon.folder { color: #bf5af2; }
+.tree-icon.file { color: var(--nexa-blue); }
+.tree-icon.folder { color: var(--nexa-violet); }
 .side-action {
   background: transparent;
   border-style: dashed;
   color: var(--text-secondary);
 }
-.side-action:hover { color: var(--text); border-color: #5e5ce6; }
+.side-action:hover { color: var(--text); border-color: var(--nexa-blue); }
 
 /* Editor + panel */
 #editor .cm-editor { font-size: 14px; line-height: 1.65; }
@@ -1025,12 +1027,12 @@ html[data-theme="light"] .file-row.active { color: var(--text); }
   border-right: 1px solid var(--border);
   color: var(--text-muted);
 }
-#editor .cm-activeLine { background: rgba(94, 92, 230, 0.07); }
-#editor .cm-activeLineGutter { background: rgba(94, 92, 230, 0.12); }
+#editor .cm-activeLine { background: rgba(0, 113, 255, 0.06); }
+#editor .cm-activeLineGutter { background: rgba(0, 113, 255, 0.10); }
 .panel-tabs { padding: 6px 10px; gap: 6px; }
 .tab { border-radius: 999px; border-bottom: none; padding: 4px 14px; }
 .tab.active {
-  background: linear-gradient(90deg, rgba(10,132,255,0.25), rgba(191,90,242,0.2));
+  background: linear-gradient(90deg, rgba(0,113,255,0.16), rgba(125,49,248,0.13));
   color: #fff;
 }
 html[data-theme="light"] .tab.active { color: var(--text); }
@@ -1041,7 +1043,7 @@ html[data-theme="light"] .tab.active { color: var(--text); }
 .compiler-status {
   padding: 2px 9px;
   border-radius: 999px;
-  background: linear-gradient(90deg, rgba(10,132,255,0.2), rgba(191,90,242,0.2));
+  background: linear-gradient(90deg, rgba(0,113,255,0.14), rgba(125,49,248,0.12));
   color: var(--text-secondary);
   white-space: nowrap;
 }
