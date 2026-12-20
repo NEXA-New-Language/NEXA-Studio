@@ -1022,6 +1022,7 @@ html[data-theme="light"] .file-row.active { color: var(--text); }
 
 /* Editor + panel */
 #editor .cm-editor { font-size: 14px; line-height: 1.65; }
+#editor .cm-placeholder { color: var(--text-muted); font-style: italic; }
 #editor .cm-gutters {
   background: var(--editor-bg);
   border-right: 1px solid var(--border);

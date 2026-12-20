@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { EditorView, keymap, lineNumbers } from "@codemirror/view";
+import { EditorView, keymap, lineNumbers, placeholder } from "@codemirror/view";
 import { EditorState, Compartment } from "@codemirror/state";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { indentUnit, syntaxHighlighting, defaultHighlightStyle } from "@codemirror/language";
@@ -1294,10 +1294,13 @@ function updateCursor() {
 }
 
 function initEditor() {
+  // Start empty: nothing is open yet. Samples are opened explicitly from
+  // the welcome screen or the sidebar, never pre-filled.
   const startState = EditorState.create({
-    doc: SAMPLES[1].code,
+    doc: "",
     extensions: [
       lineNumbers(),
+      placeholder("Open a project, pick a sample, or start writing NEXA code…"),
       history(),
       keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
       indentUnit.of("    "),
