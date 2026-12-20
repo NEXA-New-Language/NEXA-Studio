@@ -2,7 +2,7 @@
 
 The IDE for [NEXA](https://github.com/NEXA-New-Language/nexa) — write declarative UI, ship a native app, in an instant. Even on a weak PC, together with AI, verified by the compiler.
 
-**Version 0.2.0** — embedded compiler updated to NEXA v1.7 + enum (payload-less enums with exhaustive `match`), packages and file imports resolved in Check/Run, HTTP/JSON/datetime builtins, a redesigned dark welcome window in the logo's blue→purple glow, and new Enum & Match / HTTP & JSON samples.
+**Version 0.2.0** — embedded compiler updated to NEXA v1.7 + enum (payload-less enums with exhaustive `match`), packages and file imports resolved in Check/Run, HTTP/JSON/datetime builtins, a simple Xcode-style welcome window with the new wave-N logo (flat blue/violet, works on light and dark), and new Enum & Match / HTTP & JSON samples.
 
 ## Screenshots
 
@@ -10,7 +10,7 @@ The IDE for [NEXA](https://github.com/NEXA-New-Language/nexa) — write declarat
 *The welcome window — NEXA logo, new project, recent projects, samples.*
 
 ![Editor window](docs/screenshots/screenshot-editor.png)
-*The editor — Fibonacci sample with the integrated terminal open.*
+*The editor — Enum & Match sample with its output.*
 
 ## Features
 
@@ -20,7 +20,7 @@ The IDE for [NEXA](https://github.com/NEXA-New-Language/nexa) — write declarat
 - **Two windows** — the welcome screen and the editor are separate windows (Xcode-style). On launch only the welcome window shows: a dark screen with the NEXA logo, actions (new project, open folder), recent projects (up to 10, remembered locally), and quick links to the built-in samples. Opening anything shows the editor window and hides the welcome window. The Home button returns to the welcome window; closing the editor window does the same, and closing the welcome window quits the app.
 - **Files** — New / Open / Save (Ctrl+S), VS Code-style folder tree for `.nexa` files and `nexa.toml` (expand/collapse, click to open and edit), built-in samples (Hello, World / Fibonacci / Arrays & Loops / Structs / Enum & Match / HTTP & JSON / Counter (UI)).
 - **Terminal** — an integrated terminal in the bottom panel (Output / Problems / Terminal, Ctrl+` to toggle). It runs your real shell in the project folder, so you can run `nexa run`, `nexa check`, `ls`, and anything else there. `nexa` works in the terminal right away: the terminal puts `~/.local/bin` on PATH, and if the CLI is not installed it is installed automatically the first time you open the terminal (same SHA-256-verified download as the one-click install in the status bar; if the install fails, the terminal says so plainly).
-- **Xcode-style UI, NEXA identity** — dark glass welcome window with the glowing logo, gradient Run button, resizable sidebar / output panels (drag the splitters), light and dark themes (toolbar toggle, dark by default). The UI is in English; a language toggle is a possible future addition.
+- **Xcode-style UI, NEXA identity** — simple Xcode-style welcome window (wave-N logo and version on the left, plain action rows on the right), gradient Run button, resizable sidebar / output panels (drag the splitters), light and dark themes (toolbar toggle, dark by default). The UI is in English; a language toggle is a possible future addition.
 - **AI Copilot** — ask a local Ollama model about the code in the editor (right panel). Quick actions: explain the code, find and fix bugs. Answers can be copied or inserted into the editor. The model runs on your machine, so code never leaves it. The copilot can also *do* things: read/write files, list project files, run `nexa check` / `nexa run`, and run shell commands — each action asks for your approval first (see below).
 - **nexa CLI integration** — Studio detects the `nexa` CLI, shows its version in the status bar, installs v1.7.0 on one click when missing, and uses it for `nexa new` and in the integrated terminal. Check/Run always use the embedded compiler so enum programs work even with an older CLI installed.
 - **Shortcuts** — Ctrl/Cmd+S saves, Ctrl/Cmd+Enter runs, Ctrl/Cmd+` toggles the terminal.
@@ -67,7 +67,7 @@ Studio has two windows, like Xcode: a welcome window and an editor window. They 
 
 On launch only the welcome window shows:
 
-- **NEXA logo** — the glowing NEXA "Code Beyond" logo as the hero.
+- **NEXA logo** — the wave-N mark in flat blue/violet, with the app name and version under it.
 - **Actions** — Create a New Project and Open a Project or Folder, each with an icon and a one-line description.
 - **Recent projects** — folders you opened or created, most recent first (up to 10, stored in localStorage). Click one to open it. When there are none yet, the pane says so plainly.
 - **Samples** — open one of the seven built-in samples (Hello, World / Fibonacci / Arrays & Loops / Structs / Enum & Match / HTTP & JSON / Counter (UI)) straight into the editor.
@@ -90,6 +90,10 @@ npm install
 npm run tauri dev
 ```
 
+The canonical logo is `src/assets/nexa-logo.svg` (wave-N, flat blue `#0071FF` /
+violet `#7D31F8`). Regenerate every app icon from it with `npm run icons`;
+`tauri build` also runs this first, so bundled icons never drift from the mark.
+
 ## Build
 
 ```bash
@@ -98,9 +102,9 @@ npm run tauri build
 
 ### Screenshots (dev-only)
 
-The GitHub Actions workflow "UI Screenshots" captures two screenshots on every push to main: the welcome window (`screenshot-welcome.png`) and the editor (`screenshot-editor.png`).
+The GitHub Actions workflow "UI Screenshots" captures two screenshots on every push to main: the welcome window (`screenshot-welcome.png`) and the editor (`screenshot-editor.png`), and uploads them as the `ui-screenshots` artifact. It does not commit them back, so the images under `docs/screenshots/` are refreshed from that artifact when the UI changes.
 
-To capture the editor view locally, launch with `NEXA_STUDIO_SCREENSHOT=editor` — the app skips the welcome window and opens the Fibonacci sample in the editor instead, with the terminal open. This is a dev-only hook; it does nothing in normal use.
+To capture the editor view locally, launch with `NEXA_STUDIO_SCREENSHOT=editor` — the app skips the welcome window and opens the Enum & Match sample in the editor instead. This is a dev-only hook; it does nothing in normal use.
 
 ## Notes
 

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="NEXA">
+  <rect x="7" y="12" width="25" height="76" fill="#0071FF"/>
+  <rect x="68" y="12" width="25" height="76" fill="#7D31F8"/>
+  <path d="M7 23 C25 19 39 27 50 40 L50 69 C39 54 24 46 7 50 Z" fill="#0071FF"/>
+  <path d="M50 40 C61 53 74 61 93 62 L93 88 C75 88 61 81 50 69 Z" fill="#7D31F8"/>
+</svg>
