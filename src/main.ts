@@ -19,6 +19,8 @@ interface Diag {
   severity: string;
   message: string;
   rendered: string;
+  file_name: string;
+  hint: string | null;
 }
 
 interface CheckResult {
@@ -366,7 +368,11 @@ function showProblems(diagnostics: Diag[]) {
   for (const d of diagnostics) {
     const row = document.createElement("div");
     row.className = `problem ${d.severity.toLowerCase()}`;
-    row.textContent = `${d.severity === "Error" ? "Error" : "Warning"} ${d.line}:${d.col} — ${d.message}`;
+    const where =
+      d.file_name && currentPath && d.file_name !== currentPath
+        ? `${d.file_name.split(/[\\/]/).pop()} `
+        : "";
+    row.textContent = `${d.severity === "Error" ? "Error" : "Warning"} ${where}${d.line}:${d.col} — ${d.message}${d.hint ? ` (Hint: ${d.hint})` : ""}`;
     row.title = d.rendered;
     row.addEventListener("click", () => gotoLine(d.line, d.col));
     problemsEl.appendChild(row);
@@ -390,6 +396,8 @@ async function runCode() {
     const result = await invoke<RunResult>("run_nexa", {
       fileName: fileName(),
       source: code,
+      filePath: currentPath,
+      projectDir: currentFolder,
     });
     if (!result.compiled) {
       showProblems(result.diagnostics);
@@ -418,6 +426,8 @@ async function checkCode() {
     const result = await invoke<CheckResult>("check_nexa", {
       fileName: fileName(),
       source: code,
+      filePath: currentPath,
+      projectDir: currentFolder,
     });
     showProblems(result.diagnostics);
     setStatus(result.ok ? "No problems" : result.diagnostics.length === 1 ? "1 problem" : `${result.diagnostics.length} problems`);
@@ -656,7 +666,7 @@ async function createNewProject() {
         parent,
       });
     }
-    const mainFile = `${project.replace(/[/\\]$/, "")}/main.nexa`;
+    const mainFile = `${project.replace(/[/\\]$/, "")}/src/main.nexa`;
     if (IS_WELCOME) {
       recordRecentProject(project);
       await switchToEditor();
@@ -705,7 +715,7 @@ async function installCli() {
   if (cliInstalled) return;
   if (
     !confirm(
-      "Download nexa CLI (v1.1.0) and install it to ~/.local/bin?\n(It uses the GitHub release asset and verifies its SHA-256.)",
+      "Download nexa CLI (v1.7.0) and install it to ~/.local/bin?\n(It uses the GitHub release asset and verifies its SHA-256.)",
     )
   ) {
     return;
@@ -787,6 +797,11 @@ async function refreshFileList() {
     if (tree.length === 0) {
       fileTreeEl.textContent = "No .nexa files or nexa.toml in this folder.";
       return;
+    }
+    // Top-level folders start expanded (VS Code-style): the project
+    // layout is visible without a first click.
+    for (const node of tree) {
+      if (node.is_dir) expandedDirs.add(node.path);
     }
     renderTree(tree, fileTreeEl, 0);
   } catch (e) {
@@ -1233,9 +1248,10 @@ function initCrossWindow() {
 }
 
 // Dev-only screenshot hook: launching with NEXA_STUDIO_SCREENSHOT=editor
-// opens the Fibonacci sample in the editor window and skips the welcome
-// window, so the CI workflow can capture both screens deterministically.
-// The terminal tab is opened too, so the editor screenshot shows it.
+// opens the editor window (skipping welcome) with the Enum & Match
+// sample run, so the CI workflow can capture both screens
+// deterministically. NEXA_STUDIO_SCREENSHOT_FOLDER opens a real project
+// instead (file tree + run output).
 async function initScreenshotHook() {
   let mode = "welcome";
   try {
@@ -1244,17 +1260,25 @@ async function initScreenshotHook() {
     mode = "welcome";
   }
   if (mode !== "editor") return;
-  if (!IS_WELCOME) setStatus("Sample: Fibonacci");
   await switchToEditor();
   if (IS_WELCOME) return;
-  showTab("terminal");
-  const started = await ensureTerminal();
-  if (started) {
-    // Run a command so the screenshot shows real output, not just a bare
-    // prompt.
-    await invoke("terminal_write", { data: "echo 'NEXA Studio terminal'\r" }).catch(
-      () => {},
-    );
+  // With NEXA_STUDIO_SCREENSHOT_FOLDER set, open that project (file tree
+  // visible), load src/main.nexa, and run it so the Output pane shows a
+  // real result. Without it, show the Enum & Match sample.
+  let folder: string | null = null;
+  try {
+    folder = await invoke<string | null>("get_screenshot_folder");
+  } catch {
+    folder = null;
+  }
+  if (folder) {
+    await openProjectFolder(folder);
+    await loadFile(`${folder.replace(/[/\\]$/, "")}/src/main.nexa`);
+    await runCode();
+  } else {
+    const sample = SAMPLES.find((s) => s.file === "enum.nexa") ?? SAMPLES[1];
+    openSample(sample);
+    await runCode();
   }
 }
 

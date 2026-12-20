@@ -1,6 +1,6 @@
 // NEXA Studio backend: compile and run NEXA code with the real NEXA
-// compiler (the `nexa` crate, pinned to the v1.1.0 release), plus file I/O
-// for the editor.
+// compiler (the `nexa` crate, pinned by rev to main after the enum
+// slice 1 merge: v1.7.0 + payload-less enums), plus file I/O for the editor.
 //
 // Run flow mirrors the `nexa run` CLI: compile the source to a temporary
 // native binary, execute it, capture its output, remove the binary.
@@ -28,6 +28,8 @@ struct Diag {
     severity: String,
     message: String,
     rendered: String,
+    file_name: String,
+    hint: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -55,6 +57,8 @@ fn to_diag(diag: &nexa::diagnostics::Diagnostic, source: &str, file_name: &str) 
         severity: format!("{:?}", diag.severity),
         message: diag.message.clone(),
         rendered,
+        file_name: diag.file_name.clone(),
+        hint: diag.hint.clone(),
     }
 }
 
@@ -69,9 +73,162 @@ fn temp_bin_path() -> PathBuf {
     ))
 }
 
+/// True when the source has a top-level `import` (file or package).
+/// Bare-source APIs reject imports, so those programs go through the
+/// file-based compiler API instead.
+fn source_has_import(source: &str) -> bool {
+    source.lines().any(|line| {
+        let t = line.trim_start();
+        t.starts_with("import ") || t.starts_with("import\t") || t.starts_with("import\"")
+    })
+}
+
+/// Build the package import context for a file/project, the same way the
+/// CLI does: walk up to nexa.toml, load the manifest, resolve
+/// `[dependencies]`. Any failure falls back to file imports only.
+fn import_context_for(
+    file_path: Option<&str>,
+    project_dir: Option<&str>,
+) -> nexa::imports::ImportContext {
+    let start = file_path
+        .and_then(|p| Path::new(p).parent().map(|d| d.to_path_buf()))
+        .or_else(|| project_dir.map(PathBuf::from));
+    let Some(mut dir) = start else {
+        return nexa::imports::ImportContext::empty();
+    };
+    loop {
+        if dir.join("nexa.toml").is_file() {
+            if let Ok((manifest, _)) = nexa::project::Manifest::load_from_dir(&dir) {
+                if let Ok(resolved) =
+                    nexa::project::DependencyManager::resolve_all(&manifest, &dir)
+                {
+                    return nexa::imports::ImportContext {
+                        packages: resolved
+                            .iter()
+                            .map(|d| (d.name.clone(), d.entry.clone()))
+                            .collect(),
+                    };
+                }
+            }
+            return nexa::imports::ImportContext::empty();
+        }
+        if !dir.pop() {
+            return nexa::imports::ImportContext::empty();
+        }
+    }
+}
+
+/// Write the editor buffer to a hidden temp file beside the real file
+/// (so relative imports resolve exactly as they would for the real file,
+/// including unsaved changes), run `f` on it, then remove it.
+fn with_buffer_file<T>(
+    file_path: &str,
+    source: &str,
+    f: impl FnOnce(&Path) -> T,
+) -> Result<T, String> {
+    let real = Path::new(file_path);
+    let dir = real
+        .parent()
+        .ok_or_else(|| format!("Invalid file path: {file_path}"))?;
+    let buffer = dir.join(format!(
+        ".nexa-studio-buffer-{}-{}.nexa",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+    ));
+    std::fs::write(&buffer, source)
+        .map_err(|e| format!("Could not write a temporary buffer file: {e}"))?;
+    let result = f(&buffer);
+    let _ = std::fs::remove_file(&buffer);
+    Ok(result)
+}
+
+fn plain_diag(file_name: &str, message: String) -> Diag {
+    Diag {
+        line: 1,
+        col: 1,
+        kind: "Studio".to_string(),
+        severity: "Error".to_string(),
+        message: message.clone(),
+        rendered: message,
+        file_name: file_name.to_string(),
+        hint: None,
+    }
+}
+
+/// Check with project context: programs with `import` are checked through
+/// the file-based API (imports and packages resolved, unsaved buffer
+/// included); everything else uses the bare-source API.
+fn check_nexa_ctx(
+    file_name: String,
+    source: String,
+    file_path: Option<String>,
+    project_dir: Option<String>,
+) -> CheckResult {
+    if source_has_import(&source) {
+        let Some(path) = file_path.as_deref() else {
+            return CheckResult {
+                ok: false,
+                diagnostics: vec![plain_diag(
+                    &file_name,
+                    "This program uses import. Save it to a file first so imports can be resolved."
+                        .to_string(),
+                )],
+            };
+        };
+        let ctx = import_context_for(Some(path), project_dir.as_deref());
+        let checked = with_buffer_file(path, &source, |buffer| {
+            let mut diagnostics: Vec<Diag> = nexa::check_file(buffer, &ctx)
+                .iter()
+                .map(|d| {
+                    let mut diag = to_diag(d, &source, &buffer.to_string_lossy());
+                    if diag.file_name == buffer.to_string_lossy() {
+                        diag.file_name = path.to_string();
+                    }
+                    diag
+                })
+                .collect();
+            if diagnostics.is_empty() {
+                if let Ok(warnings) = nexa::lint_file(buffer, &ctx) {
+                    for w in &warnings {
+                        let mut diag = to_diag(w, &source, &buffer.to_string_lossy());
+                        if diag.file_name == buffer.to_string_lossy() {
+                            diag.file_name = path.to_string();
+                        }
+                        diagnostics.push(diag);
+                    }
+                }
+            }
+            diagnostics
+        });
+        return match checked {
+            Ok(diagnostics) => CheckResult {
+                ok: diagnostics.is_empty(),
+                diagnostics,
+            },
+            Err(e) => CheckResult {
+                ok: false,
+                diagnostics: vec![plain_diag(&file_name, e)],
+            },
+        };
+    }
+    check_nexa(file_name, source)
+}
+
+#[tauri::command(rename = "check_nexa")]
+fn check_nexa_command(
+    file_name: String,
+    source: String,
+    file_path: Option<String>,
+    project_dir: Option<String>,
+) -> CheckResult {
+    check_nexa_ctx(file_name, source, file_path, project_dir)
+}
+
 /// Check a program: parse + semantic analysis, then lint. Returns every
 /// error and warning with its line and column.
-#[tauri::command]
 fn check_nexa(file_name: String, source: String) -> CheckResult {
     let mut diagnostics = Vec::new();
     match nexa::analyze_source(&file_name, &source) {
@@ -107,27 +264,145 @@ fn check_nexa(file_name: String, source: String) -> CheckResult {
 /// Compile and run a program. Returns the captured output (stdout + stderr),
 /// the exit code, and any compile diagnostics. The Tauri command below is a
 /// thin wrapper so tests can pass an explicit CLI path (see `run_nexa_impl`).
-#[tauri::command]
+/// Bare-source run (tests and simple callers); the Tauri command is
+/// `run_nexa_command`, which adds project context.
+#[cfg(test)]
 fn run_nexa(file_name: String, source: String) -> RunResult {
     run_nexa_impl(file_name, source, None)
 }
 
+#[tauri::command(rename = "run_nexa")]
+fn run_nexa_command(
+    file_name: String,
+    source: String,
+    file_path: Option<String>,
+    project_dir: Option<String>,
+) -> RunResult {
+    run_nexa_ctx(file_name, source, file_path, project_dir)
+}
+
+/// Run with project context. The embedded compiler is the newest NEXA
+/// (v1.7 + enum), so it always wins over an installed CLI, which may be
+/// older and reject enum programs. Programs with `import` compile
+/// through the file-based API so file imports and packages resolve.
+fn run_nexa_ctx(
+    file_name: String,
+    source: String,
+    file_path: Option<String>,
+    project_dir: Option<String>,
+) -> RunResult {
+    if source_has_import(&source) {
+        let Some(path) = file_path.as_deref() else {
+            return RunResult {
+                compiled: false,
+                output: String::new(),
+                exit_code: None,
+                timed_out: false,
+                launched_ui: false,
+                diagnostics: vec![plain_diag(
+                    &file_name,
+                    "This program uses import. Save it to a file first so imports can be resolved."
+                        .to_string(),
+                )],
+            };
+        };
+        let ctx = import_context_for(Some(path), project_dir.as_deref());
+        let ui = nexa::source_has_ui_app(&source);
+        let bin = temp_bin_path();
+        let bin_str = bin.to_string_lossy().to_string();
+        let compiled = with_buffer_file(path, &source, |buffer| {
+            nexa::compile_file_to_binary_for_target(
+                buffer,
+                &bin_str,
+                &ctx,
+                nexa::Target::host(),
+            )
+        });
+        match compiled {
+            Ok(Ok(())) => return launch_or_run_binary(&bin, ui),
+            Ok(Err(diag)) => {
+                let mut d = to_diag(&diag, &source, path);
+                if d.file_name.contains(".nexa-studio-buffer-") {
+                    d.file_name = path.to_string();
+                }
+                return RunResult {
+                    compiled: false,
+                    output: String::new(),
+                    exit_code: None,
+                    timed_out: false,
+                    launched_ui: false,
+                    diagnostics: vec![d],
+                };
+            }
+            Err(e) => {
+                return RunResult {
+                    compiled: false,
+                    output: String::new(),
+                    exit_code: None,
+                    timed_out: false,
+                    launched_ui: false,
+                    diagnostics: vec![plain_diag(&file_name, e)],
+                };
+            }
+        }
+    }
+    run_nexa_via_library(&file_name, &source)
+}
+
 fn run_nexa_impl(file_name: String, source: String, cli_override: Option<PathBuf>) -> RunResult {
-    // When the CLI is available, use it for non-UI programs; UI programs always
-    // use the embedded library (detached launch, since `nexa run` would block).
-    if !nexa::source_has_ui_app(&source) {
-        if let Some(cli) = cli_override.or_else(find_nexa_cli) {
+    // Test seam only: an explicit CLI path runs through that CLI (the
+    // fake-CLI tests). Production passes None and always uses the
+    // embedded compiler, which is newer than any installed CLI release.
+    if let Some(cli) = cli_override {
+        if !nexa::source_has_ui_app(&source) {
             return run_nexa_via_cli(&cli, &file_name, &source);
         }
     }
     run_nexa_via_library(&file_name, &source)
 }
 
+/// Launch a compiled UI binary detached (its window is the point), or
+/// run a CLI binary with the timeout and capture its output.
+fn launch_or_run_binary(bin: &Path, ui: bool) -> RunResult {
+    if ui {
+        match Command::new(bin).spawn() {
+            Ok(_) => RunResult {
+                compiled: true,
+                output: "Launched the UI app in its own window. Close its window to quit."
+                    .to_string(),
+                exit_code: None,
+                timed_out: false,
+                launched_ui: true,
+                diagnostics: vec![],
+            },
+            Err(e) => {
+                let _ = std::fs::remove_file(bin);
+                RunResult {
+                    compiled: true,
+                    output: format!("Failed to launch the UI app: {e}"),
+                    exit_code: None,
+                    timed_out: false,
+                    launched_ui: false,
+                    diagnostics: vec![],
+                }
+            }
+        }
+    } else {
+        let result = run_binary_with_timeout(bin);
+        let _ = std::fs::remove_file(bin);
+        result
+    }
+}
+
 /// The original library path: compile with the embedded nexa crate and run.
 fn run_nexa_via_library(file_name: &str, source: &str) -> RunResult {
     let bin = temp_bin_path();
     let bin_str = bin.to_string_lossy().to_string();
-    if let Err(diag) = nexa::compile_to_binary(file_name, source, &bin_str) {
+    // Host target, not the x86-64 Linux default: Studio runs the binary
+    // it just built, on whatever machine Studio itself is running on.
+    if let Err(diag) =
+        nexa::compile_to_binary_for_target(file_name, source, &bin_str, nexa::Target::host())
+    {
         return RunResult {
             compiled: false,
             output: String::new(),
@@ -138,36 +413,8 @@ fn run_nexa_via_library(file_name: &str, source: &str) -> RunResult {
         };
     }
 
-    // UI programs open a window; launch detached and return at once.
-    if nexa::source_has_ui_app(source) {
-        match Command::new(&bin).spawn() {
-            Ok(_) => {
-                return RunResult {
-                    compiled: true,
-                    output: "Launched the UI app. Close its window to quit.".to_string(),
-                    exit_code: None,
-                    timed_out: false,
-                    launched_ui: true,
-                    diagnostics: vec![],
-                };
-            }
-            Err(e) => {
-                let _ = std::fs::remove_file(&bin);
-                return RunResult {
-                    compiled: true,
-                    output: format!("Failed to launch the UI app: {e}"),
-                    exit_code: None,
-                    timed_out: false,
-                    launched_ui: false,
-                    diagnostics: vec![],
-                };
-            }
-        }
-    }
-
-    let result = run_binary_with_timeout(&bin);
-    let _ = std::fs::remove_file(&bin);
-    result
+    // UI programs open their own window; CLI programs run captured.
+    launch_or_run_binary(&bin, nexa::source_has_ui_app(source))
 }
 
 /// Run an already-spawned child with a timeout, capturing stdout + stderr.
@@ -368,12 +615,12 @@ fn write_file(path: String, content: String) -> Result<(), String> {
 // A compact reference of the NEXA language, embedded in every copilot
 // prompt so the local model answers about NEXA correctly. See
 // NEXA-Grammar.doc for the full grammar.
-const NEXA_GRAMMAR: &str = r#"NEXA (version 1.1) — a small, statically checked language that compiles to native code.
+const NEXA_GRAMMAR: &str = r#"NEXA (version 1.7 + enum) — a small, statically checked language that compiles to native code. No VM, no GC (reference counting).
 
 RULES
 - One statement per line. No semicolons. Line comments start with //.
 - No type annotations. Types are inferred.
-- Types: Int (64-bit), Float (64-bit), String, Bool, Array(T), Struct.
+- Types: Int (64-bit), Float (64-bit), String, Bool, Array(T), Struct, Enum.
 - Bindings: `let name = value` (immutable), `var name = value` (mutable), `const name = value` (immutable).
 - Arithmetic: + - * / %. Comparisons: == != < <= > >=. Logic: and or not (&& || ! also work).
 - String concatenation with +. String equality == != compares content.
@@ -382,23 +629,40 @@ RULES
 - Actions (functions): `action name(param1, param2) { ... }`. No parameter types, no return type annotation.
 - Return: `return expr` hands a value back; bare `return` exits a void action early. A valued action must return on every path.
 - Overloading: several actions may share one name, told apart by inferred parameter types.
-- Arrays: `[1, 2, 3]`, `a[i]` reads, `a[i] = v` writes, `len(a)` returns the length. Indexing is bounds-checked. Empty literals are rejected.
-- Structs: `struct Point { x: Int, y: Int }`, literal `Point { x: 10, y: 20 }`, field access `p.x`, nested `player.pos.x`. Field types: Int, Float, String, Bool, or another struct.
-- Import: `import "utils.nexa"` (file, relative) or `import mylib` (package from nexa.toml).
-- Builtins: print(value), assert(condition), len(x). print, assert, len are reserved names.
-- There is NO: semicolons, type annotations, ++, --, +=, ternary ?:, for loop, break, continue, switch, exceptions. Use `i = i + 1`, not `i++`.
+- Arrays: `[1, 2, 3]`, `a[i]` reads, `a[i] = v` writes, `len(a)`, `append(a, v)` (in place, returns nothing), `remove_at(a, i)`. Indexing is bounds-checked. `var xs = []` then append infers the element type.
+- Structs: `struct Point { x: Int, y: Int }` (fields one per line or comma-separated), literal `Point { x: 10, y: 20 }`, field access `p.x`. Field types: Int, Float, String, Bool, another struct, or an enum. Structs print and compare with ==.
+- Enums (payload-less): `enum Screen { List  Detail  Settings }` with one variant per line (commas optional). Values are `Screen.List`. `print` shows `Screen.List`; == and != compare tags.
+- match is a statement (not an expression) and must be exhaustive:
+  match screen {
+      List { print("list") }
+      Detail { print("detail") }
+      _ { print("other") }
+  }
+  `_` is allowed only as the last arm. Missing variants are a compile error listing them.
+- Import: `import "utils.nexa"` (file, relative to the importing file) or `import math` (package declared in nexa.toml [dependencies]; add with `nexa add math`). Imported top-level code runs at the import point. One shared namespace; circular imports are an error.
+- Builtins: print(value), assert(condition), len(x), append, remove_at, split(s, sep), save_text(path, text), load_text(path).
+- Datetime: now(), today(), format_datetime(ts).
+- JSON (top-level keys only): json_has(text, key), json_get_string/int/float/bool(text, key), json_escape(s). Missing or wrong-typed keys give "" / 0 / 0.0 / false.
+- HTTP (needs system curl): http_get(url), http_post(url, body), http_get_headers(url, ["Authorization: Bearer TOKEN"]), http_post_headers(url, body, headers), then http_status() for the last status code. Only http/https. Put secrets in Authorization, not custom headers.
+- Declarative UI: `app("Name") { state count = 0  Window { title("Name")  size(480, 320)  Column { Text(count)  Button("Increment") { on_click { count = count + 1 } } } } }`. Widgets: Window, Column, Row, Container, Text, Button, TextField, Checkbox, Spacer, Divider, Image, Tabs, Scroll. ForEach(item, i in items) { ... } (index required). if/else works inside the UI tree. Tabs(screen, ["List", "Stats"]) binds a String state. Props include spacing, padding, color, font_size, bold. State can hold arrays, structs, and enums.
+- Project: nexa.toml with [project], [language] version = "1.1", [build] entry = "src/main.nexa", [dependencies]. CLI: nexa new / run / check / build / add / search.
+- There is NO: semicolons, type annotations, ++, --, +=, ternary ?:, for loop, break, continue, switch, exceptions, generics, enum payloads, Option/Result (not yet). Use `i = i + 1`, not `i++`. String/number conversion builtins barely exist.
 
 EXAMPLE
-action fib(n) {
-    if n < 2 {
-        return n
-    }
-    return fib(n - 1) + fib(n - 2)
+enum Screen {
+    List
+    Detail
 }
 
-let scores = [10, 20, 30]
-print(fib(10))
-print(len(scores))
+action describe(screen) {
+    match screen {
+        List { return "the list" }
+        Detail { return "the detail" }
+    }
+    return "unknown"
+}
+
+print(describe(Screen.List))
 "#;
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -1120,12 +1384,12 @@ async fn copilot_continue(
 //
 // Studio works without the CLI (the embedded nexa crate), but when the CLI
 // is installed it is used for `nexa new` project creation and for `nexa run`
-// of non-UI programs. The CLI is installed from the v1.1.0 release assets
+// of non-UI programs. The CLI is installed from the v1.7.0 release assets
 // into ~/.local/bin.
 // ---------------------------------------------------------------------------
 
 const NEXA_CLI_RELEASE_BASE: &str =
-    "https://github.com/NEXA-New-Language/nexa/releases/download/v1.1.0";
+    "https://github.com/NEXA-New-Language/nexa/releases/download/v1.7.0";
 
 #[derive(Serialize, Clone, Debug)]
 pub struct CliStatus {
@@ -1188,7 +1452,7 @@ pub fn find_nexa_cli() -> Option<PathBuf> {
     None
 }
 
-/// Read a CLI binary's version via `nexa --version` (e.g. "nexa 1.1.0" -> "1.1.0").
+/// Read a CLI binary's version via `nexa --version` (e.g. "nexa 1.7.0" -> "1.7.0").
 /// Returns None when the binary cannot be run or reports nothing usable.
 pub fn cli_version(path: &Path) -> Option<String> {
     let out = Command::new(path).arg("--version").output().ok()?;
@@ -1218,17 +1482,17 @@ pub fn detect_nexa_cli() -> CliStatus {
     }
 }
 
-/// Release asset name for the current platform (v1.1.0).
+/// Release asset name for the current platform (v1.7.0).
 pub fn cli_asset_name() -> Result<&'static str, String> {
     let os = std::env::consts::OS;
     let arch = std::env::consts::ARCH;
     match (os, arch) {
-        ("linux", "x86_64") => Ok("nexa-1.1.0-x86_64-linux.tar.gz"),
-        ("linux", "aarch64") => Ok("nexa-1.1.0-aarch64-linux.tar.gz"),
-        ("macos", "x86_64") => Ok("nexa-1.1.0-x86_64-macos.tar.gz"),
-        // Apple Silicon runs the Intel build through Rosetta 2.
-        ("macos", "aarch64") => Ok("nexa-1.1.0-x86_64-macos.tar.gz"),
-        ("windows", "x86_64") => Ok("nexa-1.1.0-x86_64-windows.zip"),
+        ("linux", "x86_64") => Ok("nexa-1.7.0-x86_64-linux.tar.gz"),
+        ("linux", "aarch64") => Ok("nexa-1.7.0-aarch64-linux.tar.gz"),
+        ("macos", "x86_64") => Ok("nexa-1.7.0-x86_64-macos.tar.gz"),
+        // Native Apple Silicon build (no Rosetta needed since v1.2).
+        ("macos", "aarch64") => Ok("nexa-1.7.0-aarch64-macos.tar.gz"),
+        ("windows", "x86_64") => Ok("nexa-1.7.0-x86_64-windows.zip"),
         _ => Err(format!(
             "No nexa CLI asset for this platform ({os}/{arch})."
         )),
@@ -1262,7 +1526,7 @@ async fn download_cli_asset(asset: &str) -> Result<Vec<u8>, String> {
         .map_err(|e| format!("Failed to download the CLI: {e}"))
 }
 
-/// Download the v1.1.0 CLI release asset, verify its SHA-256, and install
+/// Download the v1.7.0 CLI release asset, verify its SHA-256, and install
 /// the `nexa` binary into ~/.local/bin. The download itself is not exercised
 /// in tests (it needs the network and the real release).
 pub async fn install_nexa_cli_from_release() -> Result<CliStatus, String> {
@@ -1414,9 +1678,10 @@ fn run_nexa_via_cli(cli: &Path, file_name: &str, source: &str) -> RunResult {
     }
     let _ = std::fs::write(
         dir.join("nexa.toml"),
-        "[package]\nname = \"studio-run\"\nversion = \"0.1.0\"\n",
+        "[project]\nname = \"studio-run\"\nversion = \"0.1.0\"\n\n[language]\nversion = \"1.1\"\n\n[build]\nentry = \"src/main.nexa\"\n\n[dependencies]\n",
     );
-    let _ = std::fs::write(dir.join("main.nexa"), source);
+    let _ = std::fs::create_dir_all(dir.join("src"));
+    let _ = std::fs::write(dir.join("src").join("main.nexa"), source);
     let child = Command::new(cli)
         .arg("run")
         .current_dir(&dir)
@@ -1459,15 +1724,20 @@ pub fn create_nexa_project_local(name: &str, parent: &str) -> Result<String, Str
     if project.exists() {
         return Err(format!("Already exists: {}", project.display()));
     }
-    std::fs::create_dir_all(&project)
+    std::fs::create_dir_all(project.join("src"))
         .map_err(|e| format!("Could not create the folder: {e}"))?;
     std::fs::write(
         project.join("nexa.toml"),
-        format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\n"),
+        format!(
+            "[project]\nname = \"{name}\"\nversion = \"1.0.0\"\ndescription = \"My NEXA application\"\nauthors = []\n\n[language]\nversion = \"1.1\"\n\n[build]\nentry = \"src/main.nexa\"\ntarget = \"native\"\noptimization = \"release\"\noutput = \"build\"\n\n[dependencies]\n\n[dev-dependencies]\n"
+        ),
     )
     .map_err(|e| format!("Could not create nexa.toml: {e}"))?;
-    std::fs::write(project.join("main.nexa"), "print(\"Hello, NEXA!\")\n")
-        .map_err(|e| format!("Could not create main.nexa: {e}"))?;
+    std::fs::write(
+        project.join("src").join("main.nexa"),
+        "print(\"Hello, NEXA!\")\n",
+    )
+    .map_err(|e| format!("Could not create src/main.nexa: {e}"))?;
     Ok(project.to_string_lossy().to_string())
 }
 
@@ -1504,6 +1774,15 @@ fn get_launch_mode() -> String {
         Ok("editor") => "editor".to_string(),
         _ => "welcome".to_string(),
     }
+}
+
+/// Dev-only: folder to open in the editor screenshot hook
+/// (`NEXA_STUDIO_SCREENSHOT_FOLDER=/path/to/project`).
+#[tauri::command]
+fn get_screenshot_folder() -> Option<String> {
+    std::env::var("NEXA_STUDIO_SCREENSHOT_FOLDER")
+        .ok()
+        .filter(|v| !v.is_empty())
 }
 
 #[tauri::command]
@@ -1925,8 +2204,8 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            check_nexa,
-            run_nexa,
+            check_nexa_command,
+            run_nexa_command,
             list_nexa_files,
             list_nexa_tree,
             read_file,
@@ -1940,6 +2219,7 @@ pub fn run() {
             create_nexa_project,
             create_nexa_project_fallback,
             get_launch_mode,
+            get_screenshot_folder,
             switch_to_editor,
             switch_to_welcome,
             terminal_open,
@@ -2169,7 +2449,7 @@ mod tests {
     fn cli_asset_name_is_linux_x86_64() {
         assert_eq!(
             cli_asset_name().unwrap(),
-            "nexa-1.1.0-x86_64-linux.tar.gz"
+            "nexa-1.7.0-x86_64-linux.tar.gz"
         );
     }
 
@@ -2186,7 +2466,7 @@ mod tests {
         let path = dir.join("nexa");
         std::fs::write(
             &path,
-            "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo \"nexa 1.1.0\"; exit 0; fi\nif [ \"$1\" = \"new\" ]; then mkdir -p \"$2\"; printf '[package]\nname = \"%s\"\nversion = \"0.1.0\"\n' \"$2\" > \"$2/nexa.toml\"; printf 'print(\"hello from fake\")\n' > \"$2/main.nexa\"; exit 0; fi\nif [ \"$1\" = \"run\" ]; then echo \"FAKE CLI RUN OK\"; exit 0; fi\nexit 1\n",
+            "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo \"nexa 1.7.0\"; exit 0; fi\nif [ \"$1\" = \"new\" ]; then mkdir -p \"$2\"; printf '[package]\nname = \"%s\"\nversion = \"0.1.0\"\n' \"$2\" > \"$2/nexa.toml\"; printf 'print(\"hello from fake\")\n' > \"$2/main.nexa\"; exit 0; fi\nif [ \"$1\" = \"run\" ]; then echo \"FAKE CLI RUN OK\"; exit 0; fi\nexit 1\n",
         )
         .unwrap();
         #[cfg(unix)]
@@ -2209,7 +2489,7 @@ mod tests {
         ));
         std::fs::create_dir_all(&dir).unwrap();
         let fake = write_fake_nexa(&dir);
-        assert_eq!(cli_version(&fake).as_deref(), Some("1.1.0"));
+        assert_eq!(cli_version(&fake).as_deref(), Some("1.7.0"));
         assert!(cli_version(&dir.join("missing-nexa")).is_none());
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -2254,9 +2534,9 @@ mod tests {
             .expect("local project creation should work");
         assert_eq!(created, dir.join("localproj").to_string_lossy());
         assert!(dir.join("localproj").join("nexa.toml").is_file());
-        assert!(dir.join("localproj").join("main.nexa").is_file());
+        assert!(dir.join("localproj").join("src").join("main.nexa").is_file());
         assert_eq!(
-            std::fs::read_to_string(dir.join("localproj").join("main.nexa")).unwrap(),
+            std::fs::read_to_string(dir.join("localproj").join("src").join("main.nexa")).unwrap(),
             "print(\"Hello, NEXA!\")\n"
         );
         assert!(create_nexa_project_local("localproj", &dir.to_string_lossy()).is_err());
@@ -2301,7 +2581,7 @@ mod tests {
                 .unwrap_or(0)
         ));
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("nexa.toml"), "[package]\nname = \"x\"\nversion = \"0.1.0\"\n")
+        std::fs::write(dir.join("nexa.toml"), "[project]\nname = \"x\"\nversion = \"1.0.0\"\n")
             .unwrap();
         std::fs::write(dir.join("main.nexa"), HELLO).unwrap();
         std::fs::write(dir.join("note.txt"), "not nexa").unwrap();
@@ -2310,6 +2590,122 @@ mod tests {
         assert!(names.contains(&"nexa.toml"), "tree: {tree:?}");
         assert!(names.contains(&"main.nexa"), "tree: {tree:?}");
         assert!(!names.contains(&"note.txt"), "tree: {tree:?}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    // --- v7: embedded compiler is v1.7 + enum ---
+
+    #[test]
+    fn run_enum_and_match() {
+        let source = "enum Screen {\n    List\n    Detail\n    Settings\n}\n\naction describe(screen) {\n    match screen {\n        List { return \"the list\" }\n        Detail { return \"the detail\" }\n        Settings { return \"the settings\" }\n    }\n    return \"unknown\"\n}\n\nvar screen = Screen.List\nprint(screen)\nprint(screen == Screen.List)\nprint(describe(screen))\nscreen = Screen.Settings\nprint(describe(screen))\n";
+        let r = run_nexa("enum.nexa".to_string(), source.to_string());
+        assert!(r.compiled, "enum should compile: {:?}", r.diagnostics);
+        assert_eq!(
+            r.output,
+            "Screen.List\ntrue\nthe list\nthe settings\n",
+            "output: {}",
+            r.output
+        );
+        // Exhaustiveness is checked, with the missing variants named.
+        let bad = "enum Screen {\n    List\n    Detail\n}\nvar screen = Screen.List\nmatch screen {\n    List { print(\"list\") }\n}\n";
+        let c = check_nexa("enum.nexa".to_string(), bad.to_string());
+        assert!(!c.ok);
+        assert!(
+            c.diagnostics.iter().any(|d| d.message.contains("Detail")),
+            "diagnostics: {:?}",
+            c.diagnostics
+        );
+    }
+
+    #[test]
+    fn run_http_and_json_builtins() {
+        // No network: http_status starts at 0 and a rejected scheme
+        // returns an empty body. JSON extraction is deterministic.
+        let source = "print(http_status())\nvar rejected = http_get(\"file:///etc/passwd\")\nprint(len(rejected))\nprint(http_status())\nvar text = \"{\\\"name\\\":\\\"nexa\\\",\\\"version\\\":7}\"\nprint(json_get_string(text, \"name\"))\nprint(json_get_int(text, \"version\"))\nprint(json_has(text, \"missing\"))\n";
+        let r = run_nexa("http_json.nexa".to_string(), source.to_string());
+        assert!(r.compiled, "http/json should compile: {:?}", r.diagnostics);
+        assert_eq!(r.output, "0\n0\n0\nnexa\n7\nfalse\n", "output: {}", r.output);
+    }
+
+    #[test]
+    fn run_and_check_with_file_import() {
+        let dir = std::env::temp_dir().join(format!(
+            "nexa-studio-import-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("utils.nexa"),
+            "action triple(n) {\n    return n * 3\n}\n",
+        )
+        .unwrap();
+        let main = dir.join("main.nexa");
+        // The file on disk is stale; the unsaved buffer must win.
+        std::fs::write(&main, "print(0)\n").unwrap();
+        let source = "import \"utils.nexa\"\nprint(triple(7))\n";
+        let main_str = main.to_string_lossy().to_string();
+        let c = check_nexa_ctx(
+            "main.nexa".to_string(),
+            source.to_string(),
+            Some(main_str.clone()),
+            Some(dir.to_string_lossy().to_string()),
+        );
+        assert!(c.ok, "import check: {:?}", c.diagnostics);
+        let r = run_nexa_ctx(
+            "main.nexa".to_string(),
+            source.to_string(),
+            Some(main_str),
+            Some(dir.to_string_lossy().to_string()),
+        );
+        assert!(r.compiled, "import run: {:?}", r.diagnostics);
+        assert_eq!(r.output, "21\n", "output: {}", r.output);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn run_with_package_import() {
+        let dir = std::env::temp_dir().join(format!(
+            "nexa-studio-package-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let app = dir.join("app");
+        let helper = dir.join("helper");
+        std::fs::create_dir_all(app.join("src")).unwrap();
+        std::fs::create_dir_all(helper.join("src")).unwrap();
+        std::fs::write(
+            helper.join("nexa.toml"),
+            "[project]\nname = \"helper\"\nversion = \"0.1.0\"\n\n[language]\nversion = \"1.1\"\n\n[build]\nentry = \"src/main.nexa\"\n\n[dependencies]\n",
+        )
+        .unwrap();
+        std::fs::write(
+            helper.join("src").join("main.nexa"),
+            "action triple(n) {\n    return n * 3\n}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            app.join("nexa.toml"),
+            "[project]\nname = \"app\"\nversion = \"0.1.0\"\n\n[language]\nversion = \"1.1\"\n\n[build]\nentry = \"src/main.nexa\"\n\n[dependencies]\nhelper = { path = \"../helper\" }\n",
+        )
+        .unwrap();
+        let main = app.join("src").join("main.nexa");
+        std::fs::write(&main, "print(0)\n").unwrap();
+        let source = "import helper\nprint(triple(7))\n";
+        let r = run_nexa_ctx(
+            "main.nexa".to_string(),
+            source.to_string(),
+            Some(main.to_string_lossy().to_string()),
+            Some(app.to_string_lossy().to_string()),
+        );
+        assert!(r.compiled, "package run: {:?}", r.diagnostics);
+        assert_eq!(r.output, "21\n", "output: {}", r.output);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -2398,7 +2794,7 @@ mod tests {
             .expect("terminal should open");
         if !cli_present_before {
             assert!(
-                terminal_output_log().contains("Installed nexa CLI 1.1.0"),
+                terminal_output_log().contains("Installed nexa CLI 1.7.0"),
                 "install note: {:?}",
                 terminal_output_log()
             );
@@ -2409,7 +2805,7 @@ mod tests {
         }
         terminal_write("nexa --version\r".to_string()).expect("write should work");
         assert!(
-            wait_for_condition(|| terminal_output_log().contains("nexa 1.1.0"), 5),
+            wait_for_condition(|| terminal_output_log().contains("nexa 1.7.0"), 5),
             "PTY output: {:?}",
             terminal_output_log()
         );

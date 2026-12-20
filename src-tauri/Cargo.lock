@@ -2343,16 +2343,16 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
 name = "nexa"
-version = "1.1.0"
-source = "git+https://github.com/NEXA-New-Language/nexa?tag=v1.1.0#db3a429a606174b5c81515231f72fe42030820ff"
+version = "1.7.0"
+source = "git+https://github.com/NEXA-New-Language/nexa?rev=f7c19d73ab666029c8f9f9dc66e088315ec4c9b7#f7c19d73ab666029c8f9f9dc66e088315ec4c9b7"
 dependencies = [
  "serde",
- "toml 0.8.2",
+ "toml 1.2.3+spec-1.1.0",
 ]
 
 [[package]]
 name = "nexa-studio"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "nexa",
  "portable-pty",

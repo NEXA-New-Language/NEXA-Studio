@@ -921,3 +921,281 @@ button.primary:hover:not(:disabled) {
 .window-welcome .start-logo-img {
   max-width: 440px;
 }
+
+/* ------------------------------------------------------------------ */
+/* v7 design refresh — Xcode structure, NEXA identity.                 */
+/* The logo's blue→purple glow is the only decoration: dark glass,     */
+/* one gradient accent, generous space. Welcome and editor stay in     */
+/* separate windows; this layer only restyles, never moves controls.   */
+/* ------------------------------------------------------------------ */
+
+:root {
+  --nexa-grad: linear-gradient(120deg, #0a84ff 0%, #5e5ce6 55%, #bf5af2 100%);
+  --nexa-glow: 0 8px 32px rgba(94, 92, 230, 0.35);
+}
+
+html[data-theme="dark"] {
+  --bg: #08080d;
+  --bg-elevated: #101017;
+  --bg-sidebar: #0b0b11;
+  --bg-panel: #0a0a10;
+  --bg-status: #101017;
+  --border: #1e1e28;
+  --border-strong: #2c2c3a;
+  --editor-bg: #0d0d13;
+  --row-hover: #17171f;
+  --row-active: #1c2440;
+}
+
+/* Top bar */
+#topbar {
+  padding: 10px 16px;
+  background: linear-gradient(180deg, var(--bg-elevated), var(--bg));
+}
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.logo-mark {
+  width: 38px;
+  height: 24px;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 6px;
+  box-shadow: var(--nexa-glow);
+}
+.logo-studio {
+  background: var(--nexa-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.file-name {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-sidebar);
+  font-family: var(--code-font);
+  font-size: 12px;
+}
+button {
+  border-radius: 8px;
+  transition: background 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+}
+button:active:not(:disabled) { transform: translateY(1px); }
+button.primary {
+  background: var(--nexa-grad);
+  border-color: transparent;
+  box-shadow: var(--nexa-glow);
+  padding-left: 18px;
+  padding-right: 18px;
+}
+button.primary:hover:not(:disabled) {
+  background: var(--nexa-grad);
+  filter: brightness(1.12);
+}
+button:focus-visible, .start-action:focus-visible, .tree-row:focus-visible {
+  outline: 2px solid #5e5ce6;
+  outline-offset: 2px;
+}
+
+/* Sidebar / file tree */
+#sidebar { border-right: 1px solid var(--border); }
+.side-head { letter-spacing: 0.1em; }
+.tree-row, .file-row { border-radius: 7px; padding-top: 5px; padding-bottom: 5px; }
+.tree-row.active, .file-row.active {
+  background: linear-gradient(90deg, rgba(10,132,255,0.22), rgba(191,90,242,0.14));
+  box-shadow: inset 2px 0 0 #5e5ce6;
+  color: #fff;
+}
+html[data-theme="light"] .tree-row.active,
+html[data-theme="light"] .file-row.active { color: var(--text); }
+.tree-icon.file { color: #64a8ff; }
+.tree-icon.folder { color: #bf5af2; }
+.side-action {
+  background: transparent;
+  border-style: dashed;
+  color: var(--text-secondary);
+}
+.side-action:hover { color: var(--text); border-color: #5e5ce6; }
+
+/* Editor + panel */
+#editor .cm-editor { font-size: 14px; line-height: 1.65; }
+#editor .cm-gutters {
+  background: var(--editor-bg);
+  border-right: 1px solid var(--border);
+  color: var(--text-muted);
+}
+#editor .cm-activeLine { background: rgba(94, 92, 230, 0.07); }
+#editor .cm-activeLineGutter { background: rgba(94, 92, 230, 0.12); }
+.panel-tabs { padding: 6px 10px; gap: 6px; }
+.tab { border-radius: 999px; border-bottom: none; padding: 4px 14px; }
+.tab.active {
+  background: linear-gradient(90deg, rgba(10,132,255,0.25), rgba(191,90,242,0.2));
+  color: #fff;
+}
+html[data-theme="light"] .tab.active { color: var(--text); }
+
+/* Status bar */
+#statusbar { align-items: center; }
+.status-spacer { flex: 1; }
+.compiler-status {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(10,132,255,0.2), rgba(191,90,242,0.2));
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* Welcome window */
+#start-screen {
+  position: relative;
+  background:
+    radial-gradient(900px 520px at 18% -10%, rgba(10,132,255,0.28), transparent 60%),
+    radial-gradient(820px 520px at 88% 0%, rgba(191,90,242,0.24), transparent 60%),
+    radial-gradient(700px 500px at 50% 115%, rgba(94,92,230,0.18), transparent 60%),
+    #06060a;
+}
+.start-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,255,255,0.03), transparent 30%);
+}
+.start-inner {
+  position: relative;
+  max-width: 1020px;
+  padding: 44px 44px 36px;
+  gap: 48px;
+}
+.start-hero { padding: 0 0 28px; }
+.start-logo-wrap {
+  display: inline-block;
+  padding: 1px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(10,132,255,0.8), rgba(191,90,242,0.8));
+  box-shadow: 0 18px 60px rgba(94,92,230,0.45), 0 4px 18px rgba(0,0,0,0.6);
+}
+.start-logo-img {
+  max-width: 460px;
+  border-radius: 17px;
+}
+.window-welcome .start-logo-img { max-width: 420px; }
+.start-title {
+  margin-top: 26px;
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  background: linear-gradient(90deg, #fff 30%, #a8c8ff 65%, #e2b6ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.start-tagline { font-size: 16px; color: #c7c7cc; margin-top: 8px; }
+.start-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.chip {
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.14);
+  background: rgba(255,255,255,0.05);
+  color: #a1a1a6;
+  font-size: 12px;
+  font-weight: 600;
+}
+.chip-accent {
+  border-color: rgba(94,92,230,0.7);
+  background: linear-gradient(90deg, rgba(10,132,255,0.25), rgba(191,90,242,0.25));
+  color: #e8e8ff;
+}
+.start-version { margin-top: 14px; }
+.start-actions { gap: 10px; }
+.start-action {
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(255,255,255,0.09);
+  background: rgba(255,255,255,0.04);
+  backdrop-filter: blur(8px);
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+.start-action:hover {
+  background: rgba(255,255,255,0.08);
+  border-color: rgba(94,92,230,0.55);
+  transform: translateY(-1px);
+}
+.action-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  background: var(--nexa-grad);
+  color: #fff;
+  box-shadow: var(--nexa-glow);
+}
+.action-title { font-size: 15px; }
+.start-section h2, .start-panel h2 {
+  font-size: 11px;
+  font-weight: 700;
+  color: #8e8e93;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin: 0 0 10px;
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.start-row { border-radius: 10px; padding: 9px 10px; }
+.start-row:hover { background: rgba(255,255,255,0.07); }
+.start-row .row-icon { color: #64a8ff; }
+.start-side {
+  border-left: none;
+  padding-left: 0;
+  padding-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.start-panel {
+  border: 1px solid rgba(255,255,255,0.09);
+  border-radius: 16px;
+  background: rgba(255,255,255,0.035);
+  backdrop-filter: blur(10px);
+  padding: 18px;
+}
+.start-panel-tip p {
+  margin: 0;
+  color: #c7c7cc;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.start-list .empty { padding: 22px 8px; }
+.start-cli {
+  display: inline-block;
+  margin-top: 26px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.1);
+  background: rgba(255,255,255,0.04);
+}
+
+/* Scrollbars */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb {
+  background: rgba(128,128,150,0.35);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-track { background: transparent; }
+
+/* Welcome window is 960x640: keep hero + actions above the fold. */
+.window-welcome .start-inner { padding: 28px 40px 28px; gap: 40px; }
+.window-welcome .start-logo-img { max-width: 340px; }
+.window-welcome .start-hero { padding-bottom: 20px; }
+.window-welcome .start-title { font-size: 32px; margin-top: 18px; }
+.window-welcome .start-tagline { font-size: 14px; }
+.window-welcome .start-chips { margin-top: 12px; }
+.window-welcome .start-action { padding: 11px 14px; }
+.window-welcome .action-icon { width: 38px; height: 38px; }

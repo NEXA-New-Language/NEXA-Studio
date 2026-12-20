@@ -32,15 +32,17 @@ print(fib(20))
     name: "Arrays & Loops",
     file: "arrays.nexa",
     code: `let scores = [10, 20, 30, 40, 50]
-let total = 0
-let i = 0
+var total = 0
+var i = 0
 while i < len(scores) {
     total = total + scores[i]
     i = i + 1
 }
 
 print(total)
+append(scores, 60)
 print(len(scores))
+print(scores[5])
 `,
   },
   {
@@ -61,18 +63,85 @@ print(p.x)
 `,
   },
   {
+    name: "Enum & Match",
+    file: "enum.nexa",
+    code: `enum Screen {
+    List
+    Detail
+    Settings
+}
+
+action describe(screen) {
+    match screen {
+        List { return "the list" }
+        Detail { return "the detail" }
+        Settings { return "the settings" }
+    }
+    return "unknown"
+}
+
+var screen = Screen.List
+print(screen)
+print(screen == Screen.List)
+print(describe(screen))
+screen = Screen.Settings
+print(describe(screen))
+`,
+  },
+  {
+    name: "HTTP & JSON",
+    file: "http_json.nexa",
+    code: `var body = http_get("https://example.com")
+print(http_status())
+print(len(body) > 0)
+
+var text = "{\"name\":\"nexa\",\"version\":7}"
+print(json_get_string(text, "name"))
+print(json_get_int(text, "version"))
+print(format_datetime(now()))
+`,
+  },
+  {
     name: "Counter (UI)",
     file: "ui_counter.nexa",
-    code: `app {
-    title("Counter")
-    size(320, 200)
+    code: `enum Screen {
+    List
+    Detail
+    Settings
+}
 
+app("Counter") {
     state count = 0
+    state screen = Screen.List
 
-    Text(count)
-    Button("Increment") {
-        on_click {
-            count = count + 1
+    Window {
+        title("Counter")
+        size(420, 320)
+
+        Column {
+            spacing(12)
+            padding(16)
+
+            Text("Hello, NEXA!")
+            Text(count)
+            if screen == Screen.List {
+                Text("List screen")
+            } else {
+                Text("Other screen")
+            }
+
+            Button("Increment") {
+                on_click {
+                    count = count + 1
+                }
+            }
+
+            Button("Reset") {
+                on_click {
+                    count = 0
+                    screen = Screen.Detail
+                }
+            }
         }
     }
 }

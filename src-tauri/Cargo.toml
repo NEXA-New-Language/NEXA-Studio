@@ -1,6 +1,6 @@
 [package]
 name = "nexa-studio"
-version = "0.1.0"
+version = "0.2.0"
 description = "A Tauri App"
 authors = ["you"]
 edition = "2024"
@@ -32,8 +32,10 @@ sha2 = "0.10"
 # Integrated terminal: spawn the user's real shell in a PTY.
 portable-pty = "0.8"
 # The NEXA compiler itself, as a library: Studio compiles and runs NEXA
-# code with the real compiler. Pinned to the v1.1.0 release.
-nexa = { git = "https://github.com/NEXA-New-Language/nexa", tag = "v1.1.0" }
+# code with the real compiler. Pinned by rev to main after the enum
+# slice 1 merge (PR #50): v1.7.0 + payload-less enums + exhaustive match.
+# (The v1.7.0 tag predates enum, so a tag pin would not include it.)
+nexa = { git = "https://github.com/NEXA-New-Language/nexa", rev = "f7c19d73ab666029c8f9f9dc66e088315ec4c9b7" }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
