@@ -2,7 +2,7 @@
 
 The IDE for [NEXA](https://github.com/NEXA-New-Language/nexa) — write declarative UI, ship a native app, in an instant. Even on a weak PC, together with AI, verified by the compiler.
 
-**Version 0.2.0** — embedded compiler updated to NEXA v1.7 + enum (payload-less enums with exhaustive `match`), packages and file imports resolved in Check/Run, HTTP/JSON/datetime builtins, a bright redesign with the new wave-N logo (flat blue/violet on white/light-grey, simple Xcode-style welcome window, light theme by default), and new Enum & Match / HTTP & JSON samples.
+**Version 0.2.0** — embedded compiler updated to NEXA v1.8.0 (payload enums, `Option`/`Result`, foundation builtins, `break`/`continue`/`for`), packages and file imports resolved in Check/Run, HTTP/JSON/datetime builtins, a bright redesign with the new wave-N logo (flat blue/violet on white/light-grey, simple Xcode-style welcome window, light theme by default), and new Enum & Match / HTTP & JSON samples.
 
 ## Screenshots
 
@@ -15,14 +15,14 @@ The IDE for [NEXA](https://github.com/NEXA-New-Language/nexa) — write declarat
 ## Features
 
 - **Editor** — NEXA syntax highlighting (CodeMirror 6), line numbers, 4-space indent, undo/redo.
-- **Run** — compiles the program with the embedded NEXA compiler (v1.7 + enum, always the newest — it wins over an older installed CLI) and runs it; output appears in the Output pane. A runaway program is stopped after 10 seconds. UI programs launch in their own separate window. Programs with `import` resolve file imports and `nexa.toml` packages, including unsaved editor changes.
+- **Run** — compiles the program with the embedded NEXA compiler (v1.8.0, always the newest — it wins over an older installed CLI) and runs it; output appears in the Output pane. A runaway program is stopped after 10 seconds. UI programs launch in their own separate window. Programs with `import` resolve file imports and `nexa.toml` packages, including unsaved editor changes.
 - **Check** — parse, semantic analysis, and lint (imports and packages resolved); errors and warnings appear in the Problems pane with file, line, column, and hints. Click a problem to jump to it.
 - **Two windows** — the welcome screen and the editor are separate windows (Xcode-style). On launch only the welcome window shows: a bright screen with the NEXA logo, actions (new project, open folder), recent projects (up to 10, remembered locally), and quick links to the built-in samples. Opening anything shows the editor window and hides the welcome window. The Home button returns to the welcome window; closing the editor window does the same, and closing the welcome window quits the app.
 - **Files** — New / Open / Save (Ctrl+S), VS Code-style folder tree for `.nexa` files and `nexa.toml` (expand/collapse, click to open and edit), built-in samples (Hello, World / Fibonacci / Arrays & Loops / Structs / Enum & Match / HTTP & JSON / Counter (UI)).
 - **Terminal** — an integrated terminal in the bottom panel (Output / Problems / Terminal, Ctrl+` to toggle). It runs your real shell in the project folder, so you can run `nexa run`, `nexa check`, `ls`, and anything else there. `nexa` works in the terminal right away: the terminal puts `~/.local/bin` on PATH, and if the CLI is not installed it is installed automatically the first time you open the terminal (same SHA-256-verified download as the one-click install in the status bar; if the install fails, the terminal says so plainly).
 - **Xcode-style UI, NEXA identity** — bright, simple Xcode-style welcome window (wave-N logo and version on the left, plain action rows on the right), light editor theme by default with the logo's blue/violet accents, gradient Run button, resizable sidebar / output panels (drag the splitters), light and dark themes (toolbar toggle, light by default). The UI is in English; a language toggle is a possible future addition.
 - **AI Copilot** — ask a local Ollama model about the code in the editor (right panel). Quick actions: explain the code, find and fix bugs. Answers can be copied or inserted into the editor. The model runs on your machine, so code never leaves it. The copilot can also *do* things: read/write files, list project files, run `nexa check` / `nexa run`, and run shell commands — each action asks for your approval first (see below).
-- **nexa CLI integration** — Studio detects the `nexa` CLI, shows its version in the status bar, installs v1.7.0 on one click when missing, and uses it for `nexa new` and in the integrated terminal. Check/Run always use the embedded compiler so enum programs work even with an older CLI installed.
+- **nexa CLI integration** — Studio detects the `nexa` CLI, shows its version in the status bar, installs v1.8.0 on one click when missing, and uses it for `nexa new` and in the integrated terminal. Check/Run always use the embedded compiler so enum programs work even with an older CLI installed.
 - **Shortcuts** — Ctrl/Cmd+S saves, Ctrl/Cmd+Enter runs, Ctrl/Cmd+` toggles the terminal.
 
 ## AI Copilot
@@ -54,10 +54,10 @@ When a task needs an action, the model replies with JSON tool calls and Studio r
 
 Studio embeds the NEXA compiler as a library, so it works with no CLI at all. When the `nexa` CLI is installed, Studio prefers it:
 
-- **Detection** — the status bar shows `CLI v1.7.0` (or `CLI not installed`). The CLI is found on `PATH` and in `~/.local/bin`.
-- **Install** — click the status-bar indicator (or the CLI line on the start screen) to download the v1.7.0 release asset for your platform from GitHub, verify its SHA-256, and place the binary in `~/.local/bin`. Linux x86_64 / aarch64, macOS x86_64, macOS Apple Silicon (native), and Windows x86_64 are supported.
+- **Detection** — the status bar shows `CLI v1.8.0` (or `CLI not installed`). The CLI is found on `PATH` and in `~/.local/bin`.
+- **Install** — click the status-bar indicator (or the CLI line on the start screen) to download the v1.8.0 release asset for your platform from GitHub, verify its SHA-256, and place the binary in `~/.local/bin`. Linux x86_64 / aarch64, macOS x86_64, macOS Apple Silicon (native), and Windows x86_64 are supported.
 - **New project** — New Project uses `nexa new`; when the CLI is missing (or its creation fails), Studio creates the folder, `nexa.toml`, and `main.nexa` itself instead.
-- **Run / Check** — always the embedded compiler (v1.7 + enum). The CLI is for `nexa new`, the terminal, and use outside Studio.
+- **Run / Check** — always the embedded compiler (v1.8.0). The CLI is for `nexa new`, the terminal, and use outside Studio.
 
 Programs with `import` must be saved to a file first so imports can be resolved; Studio says so plainly instead of failing obscurely.
 
@@ -76,7 +76,7 @@ Opening a project, a folder, or a sample shows the editor window and hides the w
 
 ## How it works
 
-NEXA Studio is a [Tauri](https://tauri.app/) desktop app (Rust + TypeScript/Vite). The Rust backend depends on the `nexa` compiler crate itself (pinned by rev to main after the enum slice 1 merge: v1.7.0 + payload-less enums), so the code you run in Studio is compiled by the newest NEXA compiler. Running a program compiles it to a temporary native binary, executes it, captures the output, and removes the binary.
+NEXA Studio is a [Tauri](https://tauri.app/) desktop app (Rust + TypeScript/Vite). The Rust backend depends on the `nexa` compiler crate itself (pinned by rev to the v1.8.0 release commit + payload-less enums), so the code you run in Studio is compiled by the newest NEXA compiler. Running a program compiles it to a temporary native binary, executes it, captures the output, and removes the binary.
 
 ## Requirements
 
@@ -108,5 +108,5 @@ To capture the editor view locally, launch with `NEXA_STUDIO_SCREENSHOT=editor` 
 
 ## Notes
 
-- The NEXA compiler version is pinned in `src-tauri/Cargo.toml` (`nexa = { git = ..., rev = "f7c19d7..." }`, main after PR #50). Bump the rev to track newer NEXA; use a release tag once enum ships in a release.
+- The NEXA compiler version is pinned in `src-tauri/Cargo.toml` (`nexa = { git = ..., rev = "4094139..." }`, the v1.8.0 release commit). Bump the rev to track newer NEXA releases.
 - The NEXA syntax highlighting lives in `src/nexa-lang.ts` and follows the [NEXA grammar documentation](https://github.com/NEXA-New-Language/NEXA-Grammar.doc).

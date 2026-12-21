@@ -1,4 +1,4 @@
-// CodeMirror language support for NEXA (v1.7 + enum).
+// CodeMirror language support for NEXA (v1.8.0).
 // A simple stream tokenizer: keywords, builtins, types, numbers,
 // strings (with escapes), line comments, operators.
 

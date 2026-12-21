@@ -1,6 +1,6 @@
 // NEXA Studio backend: compile and run NEXA code with the real NEXA
-// compiler (the `nexa` crate, pinned by rev to main after the enum
-// slice 1 merge: v1.7.0 + payload-less enums), plus file I/O for the editor.
+// compiler (the `nexa` crate, pinned by rev to the v1.8.0
+// release commit), plus file I/O for the editor.
 //
 // Run flow mirrors the `nexa run` CLI: compile the source to a temporary
 // native binary, execute it, capture its output, remove the binary.
@@ -282,7 +282,7 @@ fn run_nexa_command(
 }
 
 /// Run with project context. The embedded compiler is the newest NEXA
-/// (v1.7 + enum), so it always wins over an installed CLI, which may be
+/// (v1.8.0), so it always wins over an installed CLI, which may be
 /// older and reject enum programs. Programs with `import` compile
 /// through the file-based API so file imports and packages resolve.
 fn run_nexa_ctx(
@@ -615,7 +615,7 @@ fn write_file(path: String, content: String) -> Result<(), String> {
 // A compact reference of the NEXA language, embedded in every copilot
 // prompt so the local model answers about NEXA correctly. See
 // NEXA-Grammar.doc for the full grammar.
-const NEXA_GRAMMAR: &str = r#"NEXA (version 1.7 + enum) — a small, statically checked language that compiles to native code. No VM, no GC (reference counting).
+const NEXA_GRAMMAR: &str = r#"NEXA (version 1.8.0) — a small, statically checked language that compiles to native code. No VM, no GC (reference counting).
 
 RULES
 - One statement per line. No semicolons. Line comments start with //.
@@ -625,13 +625,13 @@ RULES
 - Arithmetic: + - * / %. Comparisons: == != < <= > >=. Logic: and or not (&& || ! also work).
 - String concatenation with +. String equality == != compares content.
 - if / else / else if: `if cond { ... } else if cond { ... } else { ... }` — no parentheses around the condition.
-- while: `while cond { ... }`. repeat: `repeat count { ... }` — runs the block count times.
+- while: `while cond { ... }`. repeat: `repeat count { ... }` — runs the block count times. for: `for item in items { ... }` or `for item, i in items { ... }` (arrays only). `break` and `continue` work in loops.
 - Actions (functions): `action name(param1, param2) { ... }`. No parameter types, no return type annotation.
 - Return: `return expr` hands a value back; bare `return` exits a void action early. A valued action must return on every path.
 - Overloading: several actions may share one name, told apart by inferred parameter types.
 - Arrays: `[1, 2, 3]`, `a[i]` reads, `a[i] = v` writes, `len(a)`, `append(a, v)` (in place, returns nothing), `remove_at(a, i)`. Indexing is bounds-checked. `var xs = []` then append infers the element type.
 - Structs: `struct Point { x: Int, y: Int }` (fields one per line or comma-separated), literal `Point { x: 10, y: 20 }`, field access `p.x`. Field types: Int, Float, String, Bool, another struct, or an enum. Structs print and compare with ==.
-- Enums (payload-less): `enum Screen { List  Detail  Settings }` with one variant per line (commas optional). Values are `Screen.List`. `print` shows `Screen.List`; == and != compare tags.
+- Enums: `enum Screen { List  Detail  Settings }` with one variant per line (commas optional); variants may carry payloads, e.g. `Circle(Float)`, built as `Shape.Circle(2.0)` and bound in match arms. Values are `Screen.List`. `print` shows `Screen.List`; == and != compare tags and payloads. Built-in generic `Option` (`Option.Some(v)` / `Option.None`) and `Result` (`Result.Ok(v)` / `Result.Err(e)`) work the same way.
 - match is a statement (not an expression) and must be exhaustive:
   match screen {
       List { print("list") }
@@ -640,13 +640,13 @@ RULES
   }
   `_` is allowed only as the last arm. Missing variants are a compile error listing them.
 - Import: `import "utils.nexa"` (file, relative to the importing file) or `import math` (package declared in nexa.toml [dependencies]; add with `nexa add math`). Imported top-level code runs at the import point. One shared namespace; circular imports are an error.
-- Builtins: print(value), assert(condition), len(x), append, remove_at, split(s, sep), save_text(path, text), load_text(path).
+- Builtins: print(value), assert(condition), len(x), append, remove_at, split(s, sep), substring(s, start, length), char_at(s, i), to_string(value), parse_int(s), parse_float(s) (parse failure gives 0 / 0.0; strings are byte-indexed), save_text(path, text), load_text(path).
 - Datetime: now(), today(), format_datetime(ts).
 - JSON (top-level keys only): json_has(text, key), json_get_string/int/float/bool(text, key), json_escape(s). Missing or wrong-typed keys give "" / 0 / 0.0 / false.
 - HTTP (needs system curl): http_get(url), http_post(url, body), http_get_headers(url, ["Authorization: Bearer TOKEN"]), http_post_headers(url, body, headers), then http_status() for the last status code. Only http/https. Put secrets in Authorization, not custom headers.
 - Declarative UI: `app("Name") { state count = 0  Window { title("Name")  size(480, 320)  Column { Text(count)  Button("Increment") { on_click { count = count + 1 } } } } }`. Widgets: Window, Column, Row, Container, Text, Button, TextField, Checkbox, Spacer, Divider, Image, Tabs, Scroll. ForEach(item, i in items) { ... } (index required). if/else works inside the UI tree. Tabs(screen, ["List", "Stats"]) binds a String state. Props include spacing, padding, color, font_size, bold. State can hold arrays, structs, and enums.
 - Project: nexa.toml with [project], [language] version = "1.1", [build] entry = "src/main.nexa", [dependencies]. CLI: nexa new / run / check / build / add / search.
-- There is NO: semicolons, type annotations, ++, --, +=, ternary ?:, for loop, break, continue, switch, exceptions, generics, enum payloads, Option/Result (not yet). Use `i = i + 1`, not `i++`. String/number conversion builtins barely exist.
+- There is NO: semicolons, type annotations, ++, --, +=, ternary ?:, switch, exceptions. Use `i = i + 1`, not `i++`.
 
 EXAMPLE
 enum Screen {
@@ -1384,12 +1384,12 @@ async fn copilot_continue(
 //
 // Studio works without the CLI (the embedded nexa crate), but when the CLI
 // is installed it is used for `nexa new` project creation and for `nexa run`
-// of non-UI programs. The CLI is installed from the v1.7.0 release assets
+// of non-UI programs. The CLI is installed from the v1.8.0 release assets
 // into ~/.local/bin.
 // ---------------------------------------------------------------------------
 
 const NEXA_CLI_RELEASE_BASE: &str =
-    "https://github.com/NEXA-New-Language/nexa/releases/download/v1.7.0";
+    "https://github.com/NEXA-New-Language/nexa/releases/download/v1.8.0";
 
 #[derive(Serialize, Clone, Debug)]
 pub struct CliStatus {
@@ -1452,7 +1452,7 @@ pub fn find_nexa_cli() -> Option<PathBuf> {
     None
 }
 
-/// Read a CLI binary's version via `nexa --version` (e.g. "nexa 1.7.0" -> "1.7.0").
+/// Read a CLI binary's version via `nexa --version` (e.g. "nexa 1.8.0" -> "1.8.0").
 /// Returns None when the binary cannot be run or reports nothing usable.
 pub fn cli_version(path: &Path) -> Option<String> {
     let out = Command::new(path).arg("--version").output().ok()?;
@@ -1482,17 +1482,17 @@ pub fn detect_nexa_cli() -> CliStatus {
     }
 }
 
-/// Release asset name for the current platform (v1.7.0).
+/// Release asset name for the current platform (v1.8.0).
 pub fn cli_asset_name() -> Result<&'static str, String> {
     let os = std::env::consts::OS;
     let arch = std::env::consts::ARCH;
     match (os, arch) {
-        ("linux", "x86_64") => Ok("nexa-1.7.0-x86_64-linux.tar.gz"),
-        ("linux", "aarch64") => Ok("nexa-1.7.0-aarch64-linux.tar.gz"),
-        ("macos", "x86_64") => Ok("nexa-1.7.0-x86_64-macos.tar.gz"),
+        ("linux", "x86_64") => Ok("nexa-1.8.0-x86_64-linux.tar.gz"),
+        ("linux", "aarch64") => Ok("nexa-1.8.0-aarch64-linux.tar.gz"),
+        ("macos", "x86_64") => Ok("nexa-1.8.0-x86_64-macos.tar.gz"),
         // Native Apple Silicon build (no Rosetta needed since v1.2).
-        ("macos", "aarch64") => Ok("nexa-1.7.0-aarch64-macos.tar.gz"),
-        ("windows", "x86_64") => Ok("nexa-1.7.0-x86_64-windows.zip"),
+        ("macos", "aarch64") => Ok("nexa-1.8.0-aarch64-macos.tar.gz"),
+        ("windows", "x86_64") => Ok("nexa-1.8.0-x86_64-windows.zip"),
         _ => Err(format!(
             "No nexa CLI asset for this platform ({os}/{arch})."
         )),
@@ -1526,7 +1526,7 @@ async fn download_cli_asset(asset: &str) -> Result<Vec<u8>, String> {
         .map_err(|e| format!("Failed to download the CLI: {e}"))
 }
 
-/// Download the v1.7.0 CLI release asset, verify its SHA-256, and install
+/// Download the v1.8.0 CLI release asset, verify its SHA-256, and install
 /// the `nexa` binary into ~/.local/bin. The download itself is not exercised
 /// in tests (it needs the network and the real release).
 pub async fn install_nexa_cli_from_release() -> Result<CliStatus, String> {
@@ -2449,7 +2449,7 @@ mod tests {
     fn cli_asset_name_is_linux_x86_64() {
         assert_eq!(
             cli_asset_name().unwrap(),
-            "nexa-1.7.0-x86_64-linux.tar.gz"
+            "nexa-1.8.0-x86_64-linux.tar.gz"
         );
     }
 
@@ -2466,7 +2466,7 @@ mod tests {
         let path = dir.join("nexa");
         std::fs::write(
             &path,
-            "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo \"nexa 1.7.0\"; exit 0; fi\nif [ \"$1\" = \"new\" ]; then mkdir -p \"$2\"; printf '[package]\nname = \"%s\"\nversion = \"0.1.0\"\n' \"$2\" > \"$2/nexa.toml\"; printf 'print(\"hello from fake\")\n' > \"$2/main.nexa\"; exit 0; fi\nif [ \"$1\" = \"run\" ]; then echo \"FAKE CLI RUN OK\"; exit 0; fi\nexit 1\n",
+            "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo \"nexa 1.8.0\"; exit 0; fi\nif [ \"$1\" = \"new\" ]; then mkdir -p \"$2\"; printf '[package]\nname = \"%s\"\nversion = \"0.1.0\"\n' \"$2\" > \"$2/nexa.toml\"; printf 'print(\"hello from fake\")\n' > \"$2/main.nexa\"; exit 0; fi\nif [ \"$1\" = \"run\" ]; then echo \"FAKE CLI RUN OK\"; exit 0; fi\nexit 1\n",
         )
         .unwrap();
         #[cfg(unix)]
@@ -2489,7 +2489,7 @@ mod tests {
         ));
         std::fs::create_dir_all(&dir).unwrap();
         let fake = write_fake_nexa(&dir);
-        assert_eq!(cli_version(&fake).as_deref(), Some("1.7.0"));
+        assert_eq!(cli_version(&fake).as_deref(), Some("1.8.0"));
         assert!(cli_version(&dir.join("missing-nexa")).is_none());
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -2593,7 +2593,7 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    // --- v7: embedded compiler is v1.7 + enum ---
+    // --- v7: embedded compiler is v1.8.0 ---
 
     #[test]
     fn run_enum_and_match() {
@@ -2794,7 +2794,7 @@ mod tests {
             .expect("terminal should open");
         if !cli_present_before {
             assert!(
-                terminal_output_log().contains("Installed nexa CLI 1.7.0"),
+                terminal_output_log().contains("Installed nexa CLI 1.8.0"),
                 "install note: {:?}",
                 terminal_output_log()
             );
@@ -2805,7 +2805,7 @@ mod tests {
         }
         terminal_write("nexa --version\r".to_string()).expect("write should work");
         assert!(
-            wait_for_condition(|| terminal_output_log().contains("nexa 1.7.0"), 5),
+            wait_for_condition(|| terminal_output_log().contains("nexa 1.8.0"), 5),
             "PTY output: {:?}",
             terminal_output_log()
         );

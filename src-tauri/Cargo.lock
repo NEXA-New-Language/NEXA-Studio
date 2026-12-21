@@ -2343,8 +2343,8 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
 name = "nexa"
-version = "1.7.0"
-source = "git+https://github.com/NEXA-New-Language/nexa?rev=f7c19d73ab666029c8f9f9dc66e088315ec4c9b7#f7c19d73ab666029c8f9f9dc66e088315ec4c9b7"
+version = "1.8.0"
+source = "git+https://github.com/NEXA-New-Language/nexa?rev=40941393d8a84cbf155462134cffe02e2cc584e9#40941393d8a84cbf155462134cffe02e2cc584e9"
 dependencies = [
  "serde",
  "toml 1.2.3+spec-1.1.0",

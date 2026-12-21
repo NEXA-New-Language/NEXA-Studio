@@ -33,9 +33,9 @@ sha2 = "0.10"
 portable-pty = "0.8"
 # The NEXA compiler itself, as a library: Studio compiles and runs NEXA
 # code with the real compiler. Pinned by rev to main after the enum
-# slice 1 merge (PR #50): v1.7.0 + payload-less enums + exhaustive match.
-# (The v1.7.0 tag predates enum, so a tag pin would not include it.)
-nexa = { git = "https://github.com/NEXA-New-Language/nexa", rev = "f7c19d73ab666029c8f9f9dc66e088315ec4c9b7" }
+# slice 1 merge (PR #50): v1.8.0 + payload-less enums + exhaustive match.
+# (The v1.8.0 tag predates enum, so a tag pin would not include it.)
+nexa = { git = "https://github.com/NEXA-New-Language/nexa", rev = "40941393d8a84cbf155462134cffe02e2cc584e9" }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

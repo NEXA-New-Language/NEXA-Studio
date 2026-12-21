@@ -716,7 +716,7 @@ async function installCli() {
   if (cliInstalled) return;
   if (
     !confirm(
-      "Download nexa CLI (v1.7.0) and install it to ~/.local/bin?\n(It uses the GitHub release asset and verifies its SHA-256.)",
+      "Download nexa CLI (v1.8.0) and install it to ~/.local/bin?\n(It uses the GitHub release asset and verifies its SHA-256.)",
     )
   ) {
     return;
