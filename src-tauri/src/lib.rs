@@ -2,7 +2,7 @@
 // compiler (the `nexa` crate, pinned by rev to the v1.8.0
 // release commit), plus file I/O for the editor.
 //
-// Run flow mirrors the `nexa run` CLI: compile the source to a temporary
+// Run flow mirrors the `ilico run` CLI: compile the source to a temporary
 // native binary, execute it, capture its output, remove the binary.
 // A runaway program (e.g. `while true`) is killed after RUN_TIMEOUT_SECS.
 // UI programs are launched detached instead — their window is the point,
@@ -84,7 +84,7 @@ fn source_has_import(source: &str) -> bool {
 }
 
 /// Build the package import context for a file/project, the same way the
-/// CLI does: walk up to nexa.toml, load the manifest, resolve
+/// CLI does: walk up to ilico.toml, load the manifest, resolve
 /// `[dependencies]`. Any failure falls back to file imports only.
 fn import_context_for(
     file_path: Option<&str>,
@@ -97,7 +97,7 @@ fn import_context_for(
         return nexa::imports::ImportContext::empty();
     };
     loop {
-        if dir.join("nexa.toml").is_file() {
+        if dir.join("ilico.toml").is_file() {
             if let Ok((manifest, _)) = nexa::project::Manifest::load_from_dir(&dir) {
                 if let Ok(resolved) =
                     nexa::project::DependencyManager::resolve_all(&manifest, &dir)
@@ -522,7 +522,7 @@ fn list_nexa_files(folder: String) -> Result<Vec<String>, String> {
 }
 
 /// A node of the folder tree: a directory (with children) or a file
-/// (.nexa or nexa.toml).
+/// (.nexa or ilico.toml).
 #[derive(Serialize, Debug)]
 struct TreeNode {
     name: String,
@@ -537,7 +537,7 @@ fn is_skipped_dir(name: &str) -> bool {
     name.starts_with('.') || name == "target" || name == "node_modules" || name == "dist"
 }
 
-/// Recursively collect .nexa files and nexa.toml under `dir`. A directory
+/// Recursively collect .nexa files and ilico.toml under `dir`. A directory
 /// is included only when its subtree contains at least one of them. Depth
 /// is capped so a deep tree cannot hang the UI.
 fn collect_tree(dir: &Path, depth: usize) -> Vec<TreeNode> {
@@ -568,7 +568,7 @@ fn collect_tree(dir: &Path, depth: usize) -> Vec<TreeNode> {
                 });
             }
         } else if path.is_file()
-            && (path.extension().map(|e| e == "nexa").unwrap_or(false) || name == "nexa.toml")
+            && (path.extension().map(|e| e == "nexa").unwrap_or(false) || name == "ilico.toml")
         {
             files.push(TreeNode {
                 name,
@@ -582,7 +582,7 @@ fn collect_tree(dir: &Path, depth: usize) -> Vec<TreeNode> {
     dirs
 }
 
-/// List the folder as a tree of directories, .nexa files, and nexa.toml
+/// List the folder as a tree of directories, .nexa files, and ilico.toml
 /// (recursive, sorted, directories first). Empty directories are omitted.
 #[tauri::command]
 fn list_nexa_tree(folder: String) -> Result<Vec<TreeNode>, String> {
@@ -639,13 +639,13 @@ RULES
       _ { print("other") }
   }
   `_` is allowed only as the last arm. Missing variants are a compile error listing them.
-- Import: `import "utils.nexa"` (file, relative to the importing file) or `import math` (package declared in nexa.toml [dependencies]; add with `nexa add math`). Imported top-level code runs at the import point. One shared namespace; circular imports are an error.
+- Import: `import "utils.nexa"` (file, relative to the importing file) or `import math` (package declared in ilico.toml [dependencies]; add with `ilico add math`). Imported top-level code runs at the import point. One shared namespace; circular imports are an error.
 - Builtins: print(value), assert(condition), len(x), append, remove_at, split(s, sep), substring(s, start, length), char_at(s, i), to_string(value), parse_int(s), parse_float(s) (parse failure gives 0 / 0.0; strings are byte-indexed), save_text(path, text), load_text(path).
 - Datetime: now(), today(), format_datetime(ts).
 - JSON (top-level keys only): json_has(text, key), json_get_string/int/float/bool(text, key), json_escape(s). Missing or wrong-typed keys give "" / 0 / 0.0 / false.
 - HTTP (needs system curl): http_get(url), http_post(url, body), http_get_headers(url, ["Authorization: Bearer TOKEN"]), http_post_headers(url, body, headers), then http_status() for the last status code. Only http/https. Put secrets in Authorization, not custom headers.
 - Declarative UI: `app("Name") { state count = 0  Window { title("Name")  size(480, 320)  Column { Text(count)  Button("Increment") { on_click { count = count + 1 } } } } }`. Widgets: Window, Column, Row, Container, Text, Button, TextField, Checkbox, Spacer, Divider, Image, Tabs, Scroll. ForEach(item, i in items) { ... } (index required). if/else works inside the UI tree. Tabs(screen, ["List", "Stats"]) binds a String state. Props include spacing, padding, color, font_size, bold. State can hold arrays, structs, and enums.
-- Project: nexa.toml with [project], [language] version = "1.1", [build] entry = "src/main.nexa", [dependencies]. CLI: nexa new / run / check / build / add / search.
+- Project: ilico.toml with [project], [language] version = "1.1", [build] entry = "src/main.nexa", [dependencies]. CLI: ilico new / run / check / build / add / search.
 - There is NO: semicolons, type annotations, ++, --, +=, ternary ?:, switch, exceptions. Use `i = i + 1`, not `i++`.
 
 EXAMPLE
@@ -845,8 +845,8 @@ Available tools:
 - read_file(path): read a file, returns its content.
 - write_file(path, content): write a file (creates parent folders as needed).
 - list_files(folder): list .nexa files under a folder as a tree.
-- nexa_check(file_name, source): run NEXA check (parse + analyze + lint) on the given source, returns diagnostics.
-- nexa_run(file_name, source): compile and run the given NEXA source (10s timeout), returns its output.
+- ilico_check(file_name, source): run NEXA check (parse + analyze + lint) on the given source, returns diagnostics.
+- ilico_run(file_name, source): compile and run the given NEXA source (10s timeout), returns its output.
 - shell(command, cwd): run a shell command inside the project folder, returns stdout + stderr + exit code.
 Rules:
 - Use tools only when the task needs an action; otherwise answer in plain text.
@@ -1098,7 +1098,7 @@ fn execute_tool(call: &ToolCall, project_dir: &Option<String>) -> ExecutedTool {
                 _ => (format!("Could not open folder ({folder})"), false),
             }
         }
-        "nexa_check" => {
+        "ilico_check" => {
             let file_name = arg_str(args, "file_name").unwrap_or("copilot.nexa");
             let source = arg_str(args, "source").unwrap_or("");
             let r = check_nexa(file_name.to_string(), source.to_string());
@@ -1112,7 +1112,7 @@ fn execute_tool(call: &ToolCall, project_dir: &Option<String>) -> ExecutedTool {
                 (truncate_result(&out), false)
             }
         }
-        "nexa_run" => {
+        "ilico_run" => {
             let file_name = arg_str(args, "file_name").unwrap_or("copilot.nexa");
             let source = arg_str(args, "source").unwrap_or("");
             let r = run_nexa_impl(file_name.to_string(), source.to_string(), None);
@@ -1380,16 +1380,16 @@ async fn copilot_continue(
 }
 
 // ---------------------------------------------------------------------------
-// nexa CLI integration (v2 addition 2).
+// ilico CLI integration (v2 addition 2).
 //
 // Studio works without the CLI (the embedded nexa crate), but when the CLI
-// is installed it is used for `nexa new` project creation and for `nexa run`
-// of non-UI programs. The CLI is installed from the v1.8.0 release assets
+// is installed it is used for `ilico new` project creation and for `ilico run`
+// of non-UI programs. The CLI is installed from the v2.0.0 release assets
 // into ~/.local/bin.
 // ---------------------------------------------------------------------------
 
-const NEXA_CLI_RELEASE_BASE: &str =
-    "https://github.com/NEXA-New-Language/nexa/releases/download/v1.8.0";
+const ILICO_CLI_RELEASE_BASE: &str =
+    "https://github.com/NEXA-New-Language/nexa/releases/download/v2.0.0";
 
 #[derive(Serialize, Clone, Debug)]
 pub struct CliStatus {
@@ -1398,11 +1398,11 @@ pub struct CliStatus {
     pub path: Option<String>,
 }
 
-fn nexa_binary_name() -> &'static str {
+fn ilico_binary_name() -> &'static str {
     if cfg!(windows) {
-        "nexa.exe"
+        "ilico.exe"
     } else {
-        "nexa"
+        "ilico"
     }
 }
 
@@ -1434,9 +1434,9 @@ fn cli_install_dir() -> Option<PathBuf> {
     Some(PathBuf::from(home).join(".local").join("bin"))
 }
 
-/// Search PATH (plus ~/.local/bin) for the `nexa` binary.
+/// Search PATH (plus ~/.local/bin) for the `ilico` binary.
 pub fn find_nexa_cli() -> Option<PathBuf> {
-    let name = nexa_binary_name();
+    let name = ilico_binary_name();
     let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
         .map(|p| std::env::split_paths(&p).collect())
         .unwrap_or_default();
@@ -1452,7 +1452,7 @@ pub fn find_nexa_cli() -> Option<PathBuf> {
     None
 }
 
-/// Read a CLI binary's version via `nexa --version` (e.g. "nexa 1.8.0" -> "1.8.0").
+/// Read a CLI binary's version via `ilico --version` (e.g. "ilico 2.0.0" -> "2.0.0").
 /// Returns None when the binary cannot be run or reports nothing usable.
 pub fn cli_version(path: &Path) -> Option<String> {
     let out = Command::new(path).arg("--version").output().ok()?;
@@ -1463,10 +1463,10 @@ pub fn cli_version(path: &Path) -> Option<String> {
     if s.is_empty() {
         return None;
     }
-    Some(s.strip_prefix("nexa ").unwrap_or(&s).to_string())
+    Some(s.strip_prefix("ilico ").unwrap_or(&s).to_string())
 }
 
-/// Detect the CLI and read its version (`nexa --version`).
+/// Detect the CLI and read its version (`ilico --version`).
 pub fn detect_nexa_cli() -> CliStatus {
     let Some(path) = find_nexa_cli() else {
         return CliStatus {
@@ -1482,19 +1482,19 @@ pub fn detect_nexa_cli() -> CliStatus {
     }
 }
 
-/// Release asset name for the current platform (v1.8.0).
+/// Release asset name for the current platform (v2.0.0).
 pub fn cli_asset_name() -> Result<&'static str, String> {
     let os = std::env::consts::OS;
     let arch = std::env::consts::ARCH;
     match (os, arch) {
-        ("linux", "x86_64") => Ok("nexa-1.8.0-x86_64-linux.tar.gz"),
-        ("linux", "aarch64") => Ok("nexa-1.8.0-aarch64-linux.tar.gz"),
-        ("macos", "x86_64") => Ok("nexa-1.8.0-x86_64-macos.tar.gz"),
+        ("linux", "x86_64") => Ok("ilico-2.0.0-x86_64-linux.tar.gz"),
+        ("linux", "aarch64") => Ok("ilico-2.0.0-aarch64-linux.tar.gz"),
+        ("macos", "x86_64") => Ok("ilico-2.0.0-x86_64-macos.tar.gz"),
         // Native Apple Silicon build (no Rosetta needed since v1.2).
-        ("macos", "aarch64") => Ok("nexa-1.8.0-aarch64-macos.tar.gz"),
-        ("windows", "x86_64") => Ok("nexa-1.8.0-x86_64-windows.zip"),
+        ("macos", "aarch64") => Ok("ilico-2.0.0-aarch64-macos.tar.gz"),
+        ("windows", "x86_64") => Ok("ilico-2.0.0-x86_64-windows.zip"),
         _ => Err(format!(
-            "No nexa CLI asset for this platform ({os}/{arch})."
+            "No ilico CLI asset for this platform ({os}/{arch})."
         )),
     }
 }
@@ -1507,7 +1507,7 @@ fn sha256_hex(bytes: &[u8]) -> String {
 }
 
 async fn download_cli_asset(asset: &str) -> Result<Vec<u8>, String> {
-    let url = format!("{NEXA_CLI_RELEASE_BASE}/{asset}");
+    let url = format!("{ILICO_CLI_RELEASE_BASE}/{asset}");
     let client = reqwest::Client::new();
     let resp = client
         .get(&url)
@@ -1526,8 +1526,8 @@ async fn download_cli_asset(asset: &str) -> Result<Vec<u8>, String> {
         .map_err(|e| format!("Failed to download the CLI: {e}"))
 }
 
-/// Download the v1.8.0 CLI release asset, verify its SHA-256, and install
-/// the `nexa` binary into ~/.local/bin. The download itself is not exercised
+/// Download the v2.0.0 CLI release asset, verify its SHA-256, and install
+/// the `ilico` binary into ~/.local/bin. The download itself is not exercised
 /// in tests (it needs the network and the real release).
 pub async fn install_nexa_cli_from_release() -> Result<CliStatus, String> {
     let asset = cli_asset_name()?;
@@ -1542,7 +1542,7 @@ pub async fn install_nexa_cli_from_release() -> Result<CliStatus, String> {
         return Err("The downloaded CLI's SHA-256 does not match. Please try again.".to_string());
     }
     let tmp = std::env::temp_dir().join(format!(
-        "nexa-cli-install-{}-{}",
+        "ilico-cli-install-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -1585,8 +1585,8 @@ pub async fn install_nexa_cli_from_release() -> Result<CliStatus, String> {
     if !status.success() {
         return Err("Failed to extract the archive.".to_string());
     }
-    // Find the nexa binary inside the extracted archive.
-    let bin_name = nexa_binary_name();
+    // Find the ilico binary inside the extracted archive.
+    let bin_name = ilico_binary_name();
     let mut found: Option<PathBuf> = None;
     let mut stack = vec![extract.clone()];
     while let Some(dir) = stack.pop() {
@@ -1607,12 +1607,12 @@ pub async fn install_nexa_cli_from_release() -> Result<CliStatus, String> {
         }
     }
     let Some(src) = found else {
-        return Err("No nexa binary found in the archive.".to_string());
+        return Err("No ilico binary found in the archive.".to_string());
     };
     let dest_dir = cli_install_dir().ok_or("Could not find the home folder.")?;
     std::fs::create_dir_all(&dest_dir).map_err(|e| format!("Could not create ~/.local/bin: {e}"))?;
     let dest = dest_dir.join(bin_name);
-    std::fs::copy(&src, &dest).map_err(|e| format!("Could not install nexa: {e}"))?;
+    std::fs::copy(&src, &dest).map_err(|e| format!("Could not install ilico: {e}"))?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -1622,7 +1622,7 @@ pub async fn install_nexa_cli_from_release() -> Result<CliStatus, String> {
     Ok(detect_nexa_cli())
 }
 
-/// Create a new project with the CLI (`nexa new <name>`, run inside the
+/// Create a new project with the CLI (`ilico new <name>`, run inside the
 /// parent folder — the CLI creates the project in the current directory, so
 /// --path is NOT used). Returns the created project path. Callable from
 /// tests with an explicit CLI path.
@@ -1634,11 +1634,11 @@ pub fn create_nexa_project_impl(
     if name.trim().is_empty() || name.contains('/') || name.contains('\\') {
         return Err("Invalid project name.".to_string());
     }
-    let nexa = match cli.or_else(find_nexa_cli) {
+    let ilico = match cli.or_else(find_nexa_cli) {
         Some(p) => p,
         None => {
             return Err(
-                "The nexa CLI is not installed. Install it from the status bar."
+                "The ilico CLI is not installed. Install it from the status bar."
                     .to_string(),
             )
         }
@@ -1647,12 +1647,12 @@ pub fn create_nexa_project_impl(
     if !parent_path.is_dir() {
         return Err(format!("Folder not found: {parent}"));
     }
-    let out = Command::new(&nexa)
+    let out = Command::new(&ilico)
         .arg("new")
         .arg(name)
         .current_dir(parent_path)
         .output()
-        .map_err(|e| format!("Could not run nexa new: {e}"))?;
+        .map_err(|e| format!("Could not run ilico new: {e}"))?;
     let project = parent_path.join(name);
     if !project.is_dir() {
         let stderr = String::from_utf8_lossy(&out.stderr);
@@ -1661,8 +1661,8 @@ pub fn create_nexa_project_impl(
     Ok(project.to_string_lossy().to_string())
 }
 
-/// Run a program through the CLI: build a throwaway project (nexa.toml +
-/// main.nexa), run `nexa run` there with the 10s timeout, capture output.
+/// Run a program through the CLI: build a throwaway project (ilico.toml +
+/// main.nexa), run `ilico run` there with the 10s timeout, capture output.
 /// If the CLI fails to start, fall back to the embedded library.
 fn run_nexa_via_cli(cli: &Path, file_name: &str, source: &str) -> RunResult {
     let dir = std::env::temp_dir().join(format!(
@@ -1677,7 +1677,7 @@ fn run_nexa_via_cli(cli: &Path, file_name: &str, source: &str) -> RunResult {
         return run_nexa_via_library(file_name, source);
     }
     let _ = std::fs::write(
-        dir.join("nexa.toml"),
+        dir.join("ilico.toml"),
         "[project]\nname = \"studio-run\"\nversion = \"0.1.0\"\n\n[language]\nversion = \"1.1\"\n\n[build]\nentry = \"src/main.nexa\"\n\n[dependencies]\n",
     );
     let _ = std::fs::create_dir_all(dir.join("src"));
@@ -1710,7 +1710,7 @@ fn run_nexa_via_cli(cli: &Path, file_name: &str, source: &str) -> RunResult {
     }
 }
 
-/// Create a project without the CLI: make the folder, nexa.toml, main.nexa.
+/// Create a project without the CLI: make the folder, ilico.toml, main.nexa.
 /// Used when the CLI is not installed. Callable from tests.
 pub fn create_nexa_project_local(name: &str, parent: &str) -> Result<String, String> {
     if name.trim().is_empty() || name.contains('/') || name.contains('\\') {
@@ -1727,12 +1727,12 @@ pub fn create_nexa_project_local(name: &str, parent: &str) -> Result<String, Str
     std::fs::create_dir_all(project.join("src"))
         .map_err(|e| format!("Could not create the folder: {e}"))?;
     std::fs::write(
-        project.join("nexa.toml"),
+        project.join("ilico.toml"),
         format!(
             "[project]\nname = \"{name}\"\nversion = \"1.0.0\"\ndescription = \"My NEXA application\"\nauthors = []\n\n[language]\nversion = \"1.1\"\n\n[build]\nentry = \"src/main.nexa\"\ntarget = \"native\"\noptimization = \"release\"\noutput = \"build\"\n\n[dependencies]\n\n[dev-dependencies]\n"
         ),
     )
-    .map_err(|e| format!("Could not create nexa.toml: {e}"))?;
+    .map_err(|e| format!("Could not create ilico.toml: {e}"))?;
     std::fs::write(
         project.join("src").join("main.nexa"),
         "print(\"Hello, NEXA!\")\n",
@@ -1811,7 +1811,7 @@ fn switch_to_welcome(app: tauri::AppHandle) {
 // Integrated terminal (v6): a real shell in a PTY (portable-pty), streamed
 // to the xterm.js frontend via Tauri events. One terminal instance is
 // enough for v6. The shell runs in the open project folder (or the home
-// directory), with the CLI install dir prepended to PATH so `nexa` works
+// directory), with the CLI install dir prepended to PATH so `ilico` works
 // there — the CLI is auto-installed from the release on first terminal
 // open when it is missing.
 // ---------------------------------------------------------------------------
@@ -1932,7 +1932,7 @@ fn default_shell() -> String {
 }
 
 /// PATH for the terminal child: the CLI install dir first, then the
-/// inherited PATH, so `nexa` works in the terminal even when Studio's own
+/// inherited PATH, so `ilico` works in the terminal even when Studio's own
 /// PATH does not include ~/.local/bin.
 fn terminal_child_path() -> Option<String> {
     let mut dirs: Vec<PathBuf> = Vec::new();
@@ -1962,7 +1962,7 @@ fn terminal_cwd(cwd: Option<String>) -> Option<PathBuf> {
         .filter(|p| p.is_dir())
 }
 
-/// What the terminal does about the nexa CLI when it is missing.
+/// What the terminal does about the ilico CLI when it is missing.
 #[allow(dead_code)] // `Skip` is only constructed in tests.
 enum TerminalCliSetup {
     /// Auto-install from the release on first terminal open (production).
@@ -1971,7 +1971,7 @@ enum TerminalCliSetup {
     Skip,
 }
 
-/// "Install" a fake `nexa` binary into the CLI install directory (test
+/// "Install" a fake `ilico` binary into the CLI install directory (test
 /// seam for ensure_nexa_cli_for_terminal).
 fn install_fake_cli(fake: &str) -> Result<String, String> {
     let src = Path::new(fake);
@@ -1981,7 +1981,7 @@ fn install_fake_cli(fake: &str) -> Result<String, String> {
     let dest_dir = cli_install_dir().ok_or("Could not find the home folder.")?;
     std::fs::create_dir_all(&dest_dir)
         .map_err(|e| format!("Could not create {dest_dir:?}: {e}"))?;
-    let dest = dest_dir.join(nexa_binary_name());
+    let dest = dest_dir.join(ilico_binary_name());
     std::fs::copy(src, &dest).map_err(|e| format!("Could not install the fake CLI: {e}"))?;
     #[cfg(unix)]
     {
@@ -1991,7 +1991,7 @@ fn install_fake_cli(fake: &str) -> Result<String, String> {
     Ok(cli_version(&dest).unwrap_or_else(|| "?".to_string()))
 }
 
-/// Make sure `nexa` is available before opening a terminal. Returns a
+/// Make sure `ilico` is available before opening a terminal. Returns a
 /// short note to show in the terminal (installed / install failed), or
 /// None when the CLI was already there.
 async fn ensure_nexa_cli_for_terminal() -> Option<String> {
@@ -2000,30 +2000,30 @@ async fn ensure_nexa_cli_for_terminal() -> Option<String> {
     }
     if CLI_INSTALL_TRIED.swap(true, Ordering::SeqCst) {
         return Some(
-            "The nexa CLI is not installed, and installing it was already attempted once this session. `nexa` is not available in this terminal — install it from the status bar."
+            "The ilico CLI is not installed, and installing it was already attempted once this session. `ilico` is not available in this terminal — install it from the status bar."
                 .to_string(),
         );
     }
-    // Test seam: NEXA_STUDIO_FAKE_CLI_INSTALL points at a fake `nexa`
+    // Test seam: NEXA_STUDIO_FAKE_CLI_INSTALL points at a fake `ilico`
     // binary; "installing" copies it into the CLI install directory
     // instead of downloading the release. Production never sets this.
     if let Ok(fake) = std::env::var("NEXA_STUDIO_FAKE_CLI_INSTALL") {
         return match install_fake_cli(&fake) {
             Ok(version) => Some(format!(
-                "Installed nexa CLI {version} — `nexa` is now available in this terminal."
+                "Installed ilico CLI {version} — `ilico` is now available in this terminal."
             )),
             Err(e) => Some(format!(
-                "Could not install the nexa CLI ({e}). `nexa` is not available in this terminal."
+                "Could not install the ilico CLI ({e}). `ilico` is not available in this terminal."
             )),
         };
     }
     match install_nexa_cli_from_release().await {
         Ok(status) => Some(format!(
-            "Installed nexa CLI {} — `nexa` is now available in this terminal.",
+            "Installed ilico CLI {} — `ilico` is now available in this terminal.",
             status.version.as_deref().unwrap_or("?")
         )),
         Err(e) => Some(format!(
-            "Could not install the nexa CLI ({e}). `nexa` is not available in this terminal — install it from the status bar."
+            "Could not install the ilico CLI ({e}). `ilico` is not available in this terminal — install it from the status bar."
         )),
     }
 }
@@ -2449,7 +2449,7 @@ mod tests {
     fn cli_asset_name_is_linux_x86_64() {
         assert_eq!(
             cli_asset_name().unwrap(),
-            "nexa-1.8.0-x86_64-linux.tar.gz"
+            "ilico-2.0.0-x86_64-linux.tar.gz"
         );
     }
 
@@ -2461,12 +2461,12 @@ mod tests {
         );
     }
 
-    /// A tiny fake `nexa` script: --version, new (mkdir + nexa.toml), run (marker).
+    /// A tiny fake `ilico` script: --version, new (mkdir + ilico.toml), run (marker).
     fn write_fake_nexa(dir: &Path) -> PathBuf {
-        let path = dir.join("nexa");
+        let path = dir.join("ilico");
         std::fs::write(
             &path,
-            "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo \"nexa 1.8.0\"; exit 0; fi\nif [ \"$1\" = \"new\" ]; then mkdir -p \"$2\"; printf '[package]\nname = \"%s\"\nversion = \"0.1.0\"\n' \"$2\" > \"$2/nexa.toml\"; printf 'print(\"hello from fake\")\n' > \"$2/main.nexa\"; exit 0; fi\nif [ \"$1\" = \"run\" ]; then echo \"FAKE CLI RUN OK\"; exit 0; fi\nexit 1\n",
+            "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo \"ilico 2.0.0\"; exit 0; fi\nif [ \"$1\" = \"new\" ]; then mkdir -p \"$2\"; printf '[package]\nname = \"%s\"\nversion = \"0.1.0\"\n' \"$2\" > \"$2/ilico.toml\"; printf 'print(\"hello from fake\")\n' > \"$2/main.nexa\"; exit 0; fi\nif [ \"$1\" = \"run\" ]; then echo \"FAKE CLI RUN OK\"; exit 0; fi\nexit 1\n",
         )
         .unwrap();
         #[cfg(unix)]
@@ -2489,8 +2489,8 @@ mod tests {
         ));
         std::fs::create_dir_all(&dir).unwrap();
         let fake = write_fake_nexa(&dir);
-        assert_eq!(cli_version(&fake).as_deref(), Some("1.8.0"));
-        assert!(cli_version(&dir.join("missing-nexa")).is_none());
+        assert_eq!(cli_version(&fake).as_deref(), Some("2.0.0"));
+        assert!(cli_version(&dir.join("missing-ilico")).is_none());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -2511,9 +2511,9 @@ mod tests {
             &dir.to_string_lossy(),
             Some(fake),
         )
-        .expect("fake nexa new should create the project");
+        .expect("fake ilico new should create the project");
         assert_eq!(created, dir.join("myproj").to_string_lossy());
-        assert!(dir.join("myproj").join("nexa.toml").is_file());
+        assert!(dir.join("myproj").join("ilico.toml").is_file());
         assert!(create_nexa_project_impl("", &dir.to_string_lossy(), None).is_err());
         assert!(create_nexa_project_impl("x", "/nonexistent-parent-xyz", None).is_err());
         std::fs::remove_dir_all(&dir).unwrap();
@@ -2533,7 +2533,7 @@ mod tests {
         let created = create_nexa_project_local("localproj", &dir.to_string_lossy())
             .expect("local project creation should work");
         assert_eq!(created, dir.join("localproj").to_string_lossy());
-        assert!(dir.join("localproj").join("nexa.toml").is_file());
+        assert!(dir.join("localproj").join("ilico.toml").is_file());
         assert!(dir.join("localproj").join("src").join("main.nexa").is_file());
         assert_eq!(
             std::fs::read_to_string(dir.join("localproj").join("src").join("main.nexa")).unwrap(),
@@ -2563,7 +2563,7 @@ mod tests {
         let r2 = run_nexa_impl(
             "hello.nexa".to_string(),
             HELLO.to_string(),
-            Some(dir.join("missing-nexa")),
+            Some(dir.join("missing-ilico")),
         );
         assert!(r2.compiled);
         assert!(r2.output.contains("Hello, NEXA!"), "fallback output: {}", r2.output);
@@ -2581,13 +2581,13 @@ mod tests {
                 .unwrap_or(0)
         ));
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("nexa.toml"), "[project]\nname = \"x\"\nversion = \"1.0.0\"\n")
+        std::fs::write(dir.join("ilico.toml"), "[project]\nname = \"x\"\nversion = \"1.0.0\"\n")
             .unwrap();
         std::fs::write(dir.join("main.nexa"), HELLO).unwrap();
         std::fs::write(dir.join("note.txt"), "not nexa").unwrap();
         let tree = list_nexa_tree(dir.to_string_lossy().to_string()).unwrap();
         let names: Vec<&str> = tree.iter().map(|n| n.name.as_str()).collect();
-        assert!(names.contains(&"nexa.toml"), "tree: {tree:?}");
+        assert!(names.contains(&"ilico.toml"), "tree: {tree:?}");
         assert!(names.contains(&"main.nexa"), "tree: {tree:?}");
         assert!(!names.contains(&"note.txt"), "tree: {tree:?}");
         std::fs::remove_dir_all(&dir).unwrap();
@@ -2681,7 +2681,7 @@ mod tests {
         std::fs::create_dir_all(app.join("src")).unwrap();
         std::fs::create_dir_all(helper.join("src")).unwrap();
         std::fs::write(
-            helper.join("nexa.toml"),
+            helper.join("ilico.toml"),
             "[project]\nname = \"helper\"\nversion = \"0.1.0\"\n\n[language]\nversion = \"1.1\"\n\n[build]\nentry = \"src/main.nexa\"\n\n[dependencies]\n",
         )
         .unwrap();
@@ -2691,7 +2691,7 @@ mod tests {
         )
         .unwrap();
         std::fs::write(
-            app.join("nexa.toml"),
+            app.join("ilico.toml"),
             "[project]\nname = \"app\"\nversion = \"0.1.0\"\n\n[language]\nversion = \"1.1\"\n\n[build]\nentry = \"src/main.nexa\"\n\n[dependencies]\nhelper = { path = \"../helper\" }\n",
         )
         .unwrap();
@@ -2767,10 +2767,10 @@ mod tests {
             "shell should exit after `exit`"
         );
 
-        // --- Part B: CLI auto-install (fake) makes `nexa --version` work ---
+        // --- Part B: CLI auto-install (fake) makes `ilico --version` work ---
         // The real ~/.local/bin is untouched and no download happens: the
         // CLI install dir points at a temp dir and the "installer" copies
-        // the fake `nexa` there instead of downloading the release.
+        // the fake `ilico` there instead of downloading the release.
         let dir = std::env::temp_dir().join(format!(
             "nexa-studio-terminal-cli-{}-{}",
             std::process::id(),
@@ -2794,18 +2794,18 @@ mod tests {
             .expect("terminal should open");
         if !cli_present_before {
             assert!(
-                terminal_output_log().contains("Installed nexa CLI 1.8.0"),
+                terminal_output_log().contains("Installed ilico CLI 2.0.0"),
                 "install note: {:?}",
                 terminal_output_log()
             );
             assert!(
-                dir.join("bin").join("nexa").is_file(),
+                dir.join("bin").join("ilico").is_file(),
                 "fake CLI should be installed"
             );
         }
-        terminal_write("nexa --version\r".to_string()).expect("write should work");
+        terminal_write("ilico --version\r".to_string()).expect("write should work");
         assert!(
-            wait_for_condition(|| terminal_output_log().contains("nexa 1.8.0"), 5),
+            wait_for_condition(|| terminal_output_log().contains("ilico 2.0.0"), 5),
             "PTY output: {:?}",
             terminal_output_log()
         );
@@ -2816,7 +2816,7 @@ mod tests {
         if !cli_present_before {
             CLI_INSTALL_TRIED.store(false, Ordering::SeqCst);
             unsafe {
-                std::env::set_var("NEXA_STUDIO_FAKE_CLI_INSTALL", dir.join("missing-nexa"));
+                std::env::set_var("NEXA_STUDIO_FAKE_CLI_INSTALL", dir.join("missing-ilico"));
             }
             terminal_close();
             terminal_clear_log();
@@ -2824,7 +2824,7 @@ mod tests {
                 .await
                 .expect("terminal should open even when the install fails");
             assert!(
-                terminal_output_log().contains("Could not install the nexa CLI"),
+                terminal_output_log().contains("Could not install the ilico CLI"),
                 "failure note: {:?}",
                 terminal_output_log()
             );
