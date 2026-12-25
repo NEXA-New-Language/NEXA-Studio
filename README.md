@@ -15,14 +15,14 @@ The IDE for [NEXA](https://github.com/NEXA-New-Language/nexa) — write declarat
 ## Features
 
 - **Editor** — NEXA syntax highlighting (CodeMirror 6), line numbers, 4-space indent, undo/redo.
-- **Run** — compiles the program with the embedded NEXA compiler (v1.8.0, always the newest — it wins over an older installed CLI) and runs it; output appears in the Output pane. A runaway program is stopped after 10 seconds. UI programs launch in their own separate window. Programs with `import` resolve file imports and `nexa.toml` packages, including unsaved editor changes.
+- **Run** — compiles the program with the embedded NEXA compiler (v1.8.0) and runs it; output appears in the Output pane. A runaway program is stopped after 10 seconds. UI programs launch in their own separate window. Programs with `import` resolve file imports and `ilico.toml` packages, including unsaved editor changes.
 - **Check** — parse, semantic analysis, and lint (imports and packages resolved); errors and warnings appear in the Problems pane with file, line, column, and hints. Click a problem to jump to it.
 - **Two windows** — the welcome screen and the editor are separate windows (Xcode-style). On launch only the welcome window shows: a bright screen with the NEXA logo, actions (new project, open folder), recent projects (up to 10, remembered locally), and quick links to the built-in samples. Opening anything shows the editor window and hides the welcome window. The Home button returns to the welcome window; closing the editor window does the same, and closing the welcome window quits the app.
-- **Files** — New / Open / Save (Ctrl+S), VS Code-style folder tree for `.nexa` files and `nexa.toml` (expand/collapse, click to open and edit), built-in samples (Hello, World / Fibonacci / Arrays & Loops / Structs / Enum & Match / HTTP & JSON / Counter (UI)).
-- **Terminal** — an integrated terminal in the bottom panel (Output / Problems / Terminal, Ctrl+` to toggle). It runs your real shell in the project folder, so you can run `nexa run`, `nexa check`, `ls`, and anything else there. `nexa` works in the terminal right away: the terminal puts `~/.local/bin` on PATH, and if the CLI is not installed it is installed automatically the first time you open the terminal (same SHA-256-verified download as the one-click install in the status bar; if the install fails, the terminal says so plainly).
+- **Files** — New / Open / Save (Ctrl+S), VS Code-style folder tree for `.nexa` files and `ilico.toml` (expand/collapse, click to open and edit), built-in samples (Hello, World / Fibonacci / Arrays & Loops / Structs / Enum & Match / HTTP & JSON / Counter (UI)).
+- **Terminal** — an integrated terminal in the bottom panel (Output / Problems / Terminal, Ctrl+` to toggle). It runs your real shell in the project folder, so you can run `ilico run`, `ilico check`, `ls`, and anything else there. `ilico` works in the terminal right away: the terminal puts `~/.local/bin` on PATH, and if the CLI is not installed it is installed automatically the first time you open the terminal (same SHA-256-verified download as the one-click install in the status bar; if the install fails, the terminal says so plainly).
 - **Xcode-style UI, NEXA identity** — bright, simple Xcode-style welcome window (wave-N logo and version on the left, plain action rows on the right), light editor theme by default with the logo's blue/violet accents, gradient Run button, resizable sidebar / output panels (drag the splitters), light and dark themes (toolbar toggle, light by default). The UI is in English; a language toggle is a possible future addition.
-- **AI Copilot** — ask a local Ollama model about the code in the editor (right panel). Quick actions: explain the code, find and fix bugs. Answers can be copied or inserted into the editor. The model runs on your machine, so code never leaves it. The copilot can also *do* things: read/write files, list project files, run `nexa check` / `nexa run`, and run shell commands — each action asks for your approval first (see below).
-- **nexa CLI integration** — Studio detects the `nexa` CLI, shows its version in the status bar, installs v1.8.0 on one click when missing, and uses it for `nexa new` and in the integrated terminal. Check/Run always use the embedded compiler so enum programs work even with an older CLI installed.
+- **AI Copilot** — ask a local Ollama model about the code in the editor (right panel). Quick actions: explain the code, find and fix bugs. Answers can be copied or inserted into the editor. The model runs on your machine, so code never leaves it. The copilot can also *do* things: read/write files, list project files, run `ilico check` / `ilico run`, and run shell commands — each action asks for your approval first (see below).
+- **ilico CLI integration** — Studio detects the `ilico` CLI, shows its version in the status bar, installs v2.0.0 on one click when missing, and uses it for `ilico new` and in the integrated terminal. Check/Run always use the embedded compiler, so they work even with no CLI installed.
 - **Shortcuts** — Ctrl/Cmd+S saves, Ctrl/Cmd+Enter runs, Ctrl/Cmd+` toggles the terminal.
 
 ## AI Copilot
@@ -43,21 +43,21 @@ When a task needs an action, the model replies with JSON tool calls and Studio r
 
 - `read_file` / `write_file` — read or write a file (parent folders are created as needed).
 - `list_files` — list `.nexa` files in a folder as a tree.
-- `nexa_check` / `nexa_run` — check or run NEXA source (10s timeout for runs).
+- `ilico_check` / `ilico_run` — check or run NEXA source (10s timeout for runs).
 - `shell` — run a shell command inside the project folder.
 
 **Approval (on by default):** before any tool runs, the panel lists the requested operations with a checkbox each — check what to allow and click Run Selected, or Deny All to refuse them all. Nothing runs without your approval unless you turn on Auto-approve commands in the copilot settings. Executed commands and their results are shown in the panel log.
 
 **Safety:** shell commands run only inside the opened project folder, and destructive commands (`rm -rf /`, `sudo`, pipes into a shell, fork bombs, …) are rejected by a blocklist. Tool results are truncated to 4000 characters.
 
-## nexa CLI integration
+## ilico CLI integration
 
-Studio embeds the NEXA compiler as a library, so it works with no CLI at all. When the `nexa` CLI is installed, Studio prefers it:
+Studio embeds the NEXA compiler as a library, so it works with no CLI at all. When the `ilico` CLI is installed, Studio prefers it:
 
-- **Detection** — the status bar shows `CLI v1.8.0` (or `CLI not installed`). The CLI is found on `PATH` and in `~/.local/bin`.
-- **Install** — click the status-bar indicator (or the CLI line on the start screen) to download the v1.8.0 release asset for your platform from GitHub, verify its SHA-256, and place the binary in `~/.local/bin`. Linux x86_64 / aarch64, macOS x86_64, macOS Apple Silicon (native), and Windows x86_64 are supported.
-- **New project** — New Project uses `nexa new`; when the CLI is missing (or its creation fails), Studio creates the folder, `nexa.toml`, and `main.nexa` itself instead.
-- **Run / Check** — always the embedded compiler (v1.8.0). The CLI is for `nexa new`, the terminal, and use outside Studio.
+- **Detection** — the status bar shows `CLI v2.0.0` (or `CLI not installed`). The CLI is found on `PATH` and in `~/.local/bin`.
+- **Install** — click the status-bar indicator (or the CLI line on the start screen) to download the v2.0.0 release asset for your platform from GitHub, verify its SHA-256, and place the binary in `~/.local/bin`. Linux x86_64 / aarch64, macOS x86_64, macOS Apple Silicon (native), and Windows x86_64 are supported.
+- **New project** — New Project uses `ilico new`; when the CLI is missing (or its creation fails), Studio creates the folder, `ilico.toml`, and `main.nexa` itself instead.
+- **Run / Check** — always the embedded compiler (v1.8.0). The CLI is for `ilico new`, the terminal, and use outside Studio. (Since NEXA v2.0.0 the tool is `ilico` and the project file is `ilico.toml`; there is no `nexa` command.)
 
 Programs with `import` must be saved to a file first so imports can be resolved; Studio says so plainly instead of failing obscurely.
 
@@ -80,8 +80,8 @@ NEXA Studio is a [Tauri](https://tauri.app/) desktop app (Rust + TypeScript/Vite
 
 ## Requirements
 
-- A C compiler for linking (e.g. `gcc` on Linux) — the same requirement as the `nexa` CLI.
-- For UI programs: GTK3 (same as the `nexa` CLI).
+- A C compiler for linking (e.g. `gcc` on Linux) — the same requirement as the `ilico` CLI.
+- For UI programs: GTK3 (same as the `ilico` CLI).
 
 ## Development
 
