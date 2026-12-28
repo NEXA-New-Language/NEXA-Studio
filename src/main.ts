@@ -491,7 +491,7 @@ async function saveFileAs() {
 }
 
 // ---------------------------------------------------------------------------
-// File tree (recursive, expand/collapse, .nexa files and nexa.toml)
+// File tree (recursive, expand/collapse, .nexa files and ilico.toml)
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
@@ -631,7 +631,7 @@ async function openFolder() {
 }
 
 // ---------------------------------------------------------------------------
-// New project (CLI `nexa new`, with a local fallback when the CLI is missing)
+// New project (CLI `ilico new`, with a local fallback when the CLI is missing)
 // ---------------------------------------------------------------------------
 
 async function createNewProject() {
@@ -684,7 +684,7 @@ async function createNewProject() {
 }
 
 // ---------------------------------------------------------------------------
-// nexa CLI status (status bar, click to install when missing)
+// ilico CLI status (status bar, click to install when missing)
 // ---------------------------------------------------------------------------
 
 let cliInstalled = false;
@@ -699,12 +699,12 @@ async function checkCli() {
     cliInstalled = st.installed;
     if (st.installed) {
       el.textContent = `CLI v${st.version ?? "?"}`;
-      el.title = `nexa CLI ${st.version ?? ""} (${st.path ?? ""})`;
-      if (startEl) startEl.textContent = `nexa CLI v${st.version ?? "?"} is installed`;
+      el.title = `ilico CLI ${st.version ?? ""} (${st.path ?? ""})`;
+      if (startEl) startEl.textContent = `ilico CLI v${st.version ?? "?"} is installed`;
     } else {
       el.textContent = "CLI not installed";
-      el.title = "nexa CLI not found. Click to install.";
-      if (startEl) startEl.textContent = "nexa CLI is not installed (click to install)";
+      el.title = "ilico CLI not found. Click to install.";
+      if (startEl) startEl.textContent = "ilico CLI is not installed (click to install)";
     }
   } catch {
     el.textContent = "CLI unknown";
@@ -716,7 +716,7 @@ async function installCli() {
   if (cliInstalled) return;
   if (
     !confirm(
-      "Download nexa CLI (v1.8.0) and install it to ~/.local/bin?\n(It uses the GitHub release asset and verifies its SHA-256.)",
+      "Download ilico CLI (v2.0.0) and install it to ~/.local/bin?\n(It uses the GitHub release asset and verifies its SHA-256.)",
     )
   ) {
     return;
@@ -796,7 +796,7 @@ async function refreshFileList() {
   try {
     const tree = await invoke<TreeNode[]>("list_nexa_tree", { folder: currentFolder });
     if (tree.length === 0) {
-      fileTreeEl.textContent = "No .nexa files or nexa.toml in this folder.";
+      fileTreeEl.textContent = "No .nexa files or ilico.toml in this folder.";
       return;
     }
     // Top-level folders start expanded (VS Code-style): the project
@@ -998,9 +998,9 @@ function toolSummary(call: ToolCall): string {
       return `Write: ${pick("path")}`;
     case "list_files":
       return `List: ${pick("folder") || "project"}`;
-    case "nexa_check":
+    case "ilico_check":
       return `Check: ${pick("file_name") || "code"}`;
-    case "nexa_run":
+    case "ilico_run":
       return `Run: ${pick("file_name") || "code"}`;
     case "shell":
       return `Shell: ${pick("command")}`;
