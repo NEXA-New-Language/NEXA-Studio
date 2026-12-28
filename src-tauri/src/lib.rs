@@ -1,5 +1,5 @@
 // NEXA Studio backend: compile and run NEXA code with the real NEXA
-// compiler (the `nexa` crate, pinned by rev to the v1.8.0
+// compiler (the `nexa` crate, pinned by rev to the v2.0.0
 // release commit), plus file I/O for the editor.
 //
 // Run flow mirrors the `ilico run` CLI: compile the source to a temporary
@@ -282,8 +282,8 @@ fn run_nexa_command(
 }
 
 /// Run with project context. The embedded compiler is the newest NEXA
-/// (v1.8.0), so it always wins over an installed CLI, which may be
-/// older and reject enum programs. Programs with `import` compile
+/// (v2.0.0), so it always wins over an installed CLI, which may be
+/// older and reject newer programs. Programs with `import` compile
 /// through the file-based API so file imports and packages resolve.
 fn run_nexa_ctx(
     file_name: String,
@@ -615,7 +615,7 @@ fn write_file(path: String, content: String) -> Result<(), String> {
 // A compact reference of the NEXA language, embedded in every copilot
 // prompt so the local model answers about NEXA correctly. See
 // NEXA-Grammar.doc for the full grammar.
-const NEXA_GRAMMAR: &str = r#"NEXA (version 1.8.0) — a small, statically checked language that compiles to native code. No VM, no GC (reference counting).
+const NEXA_GRAMMAR: &str = r#"NEXA (version 2.0.0) — a small, statically checked language that compiles to native code. No VM, no GC (reference counting).
 
 RULES
 - One statement per line. No semicolons. Line comments start with //.
@@ -644,7 +644,7 @@ RULES
 - Datetime: now(), today(), format_datetime(ts).
 - JSON (top-level keys only): json_has(text, key), json_get_string/int/float/bool(text, key), json_escape(s). Missing or wrong-typed keys give "" / 0 / 0.0 / false.
 - HTTP (needs system curl): http_get(url), http_post(url, body), http_get_headers(url, ["Authorization: Bearer TOKEN"]), http_post_headers(url, body, headers), then http_status() for the last status code. Only http/https. Put secrets in Authorization, not custom headers.
-- Declarative UI: `app("Name") { state count = 0  Window { title("Name")  size(480, 320)  Column { Text(count)  Button("Increment") { on_click { count = count + 1 } } } } }`. Widgets: Window, Column, Row, Container, Text, Button, TextField, Checkbox, Spacer, Divider, Image, Tabs, Scroll. ForEach(item, i in items) { ... } (index required). if/else works inside the UI tree. Tabs(screen, ["List", "Stats"]) binds a String state. Props include spacing, padding, color, font_size, bold. State can hold arrays, structs, and enums.
+- Declarative UI: `app("Name") { state count = 0  Window { title("Name")  size(480, 320)  Column { Text(count)  Button("Increment") { on_click { count = count + 1 } } } } }`. Widgets: Window, Column, Row, Container, Text, Button, TextField, Checkbox, Spacer, Divider, Image, Tabs, Scroll. Checkbox takes a label: `Checkbox("Agree", agreed)`. ForEach(item, i in items) { ... } (index required). if/else works inside the UI tree. Tabs(screen, ["List", "Stats"]) binds a String state. Props include spacing, padding, color, font_size, bold. State can hold arrays, structs, and enums.
 - Project: ilico.toml with [project], [language] version = "1.1", [build] entry = "src/main.nexa", [dependencies]. CLI: ilico new / run / check / build / add / search.
 - There is NO: semicolons, type annotations, ++, --, +=, ternary ?:, switch, exceptions. Use `i = i + 1`, not `i++`.
 
@@ -2593,7 +2593,7 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    // --- v7: embedded compiler is v1.8.0 ---
+    // --- v7: embedded compiler (v2.0.0 since the ilico rename) ---
 
     #[test]
     fn run_enum_and_match() {
